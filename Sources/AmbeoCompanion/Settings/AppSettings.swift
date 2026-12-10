@@ -11,9 +11,29 @@ enum OverlayPosition: String, Codable, CaseIterable, Sendable {
 
   var displayName: String {
     switch self {
-    case .center: return "Center"
-    case .topCenter: return "Top Center"
-    case .topRight: return "Top Right"
+    case .center: return L10n.OverlayPosition.center
+    case .topCenter: return L10n.OverlayPosition.topCenter
+    case .topRight: return L10n.OverlayPosition.topRight
+    }
+  }
+}
+
+/// UI language. `system` follows the macOS language order (including the per-app language set in
+/// System Settings > General > Language & Region).
+enum AppLanguage: String, Codable, CaseIterable, Sendable {
+  case system
+  case en
+  case ja
+
+  /// `.lproj` name, or `nil` to follow the system.
+  var localization: String? { self == .system ? nil : rawValue }
+
+  /// Language names are shown in their own language so they stay recognizable after switching.
+  var displayName: String {
+    switch self {
+    case .system: return L10n.Settings.languageSystem
+    case .en: return "English"
+    case .ja: return "日本語"
     }
   }
 }
@@ -29,10 +49,11 @@ struct AppSettings: Codable, Equatable, Sendable {
   var atmosBoostAmount: Double = 0
   var autoStandbySeconds: Int = 0
   var overlayPosition: OverlayPosition = .center
+  var language: AppLanguage = .system
 
   enum CodingKeys: String, CodingKey {
     case ambeoUid, audioDeviceUid, fallbackAudioFormatID, mediaKeyEnabled, stealthRewindEnabled,
-      stealthRewindDelayMs, atmosBoostAmount, autoStandbySeconds, overlayPosition
+      stealthRewindDelayMs, atmosBoostAmount, autoStandbySeconds, overlayPosition, language
   }
 
   init() {}
@@ -53,5 +74,6 @@ struct AppSettings: Codable, Equatable, Sendable {
     // `try?` so an unknown value from a newer build falls back instead of resetting everything.
     overlayPosition =
       (try? container.decodeIfPresent(OverlayPosition.self, forKey: .overlayPosition)) ?? .center
+    language = (try? container.decodeIfPresent(AppLanguage.self, forKey: .language)) ?? .system
   }
 }

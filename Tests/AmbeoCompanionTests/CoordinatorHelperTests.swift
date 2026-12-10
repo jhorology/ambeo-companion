@@ -283,21 +283,45 @@ import Testing
 
     // 1. All LEDs: 50 -> 100
     await model.cycleAllLedsBrightness()
-    #expect(overlay.lastState.ledOverlay == LedOverlayInfo(title: "ALL LEDS", brightness: 100))
+    #expect(
+      overlay.lastState.ledOverlay
+        == LedOverlayInfo(title: SoundbarCommandController.LedTarget.all.osdTitle, brightness: 100)
+    )
 
     // 2. All LEDs: 100 -> 0 (also turns off settings:/popcorn/ui/ledStatus)
     await model.cycleAllLedsBrightness()
-    #expect(overlay.lastState.ledOverlay == LedOverlayInfo(title: "ALL LEDS", brightness: 0))
+    #expect(
+      overlay.lastState.ledOverlay
+        == LedOverlayInfo(title: SoundbarCommandController.LedTarget.all.osdTitle, brightness: 0)
+    )
 
     // 3. Individual AMBEO Logo: 0 (with ledStatus=false) -> 25 (re-enables ledStatus=true)
     await model.cycleAmbeoLogoBrightness()
-    #expect(overlay.lastState.ledOverlay == LedOverlayInfo(title: "LOGO LED", brightness: 25))
+    #expect(
+      overlay.lastState.ledOverlay
+        == LedOverlayInfo(
+          title: SoundbarCommandController.LedTarget.ambeoLogo.osdTitle,
+          brightness: 25
+        )
+    )
 
     // 4. Individual LED Bar: 0 -> 25, Codec LED: 0 -> 25
     await model.cycleLedBarBrightness()
-    #expect(overlay.lastState.ledOverlay == LedOverlayInfo(title: "LED BAR", brightness: 25))
+    #expect(
+      overlay.lastState.ledOverlay
+        == LedOverlayInfo(
+          title: SoundbarCommandController.LedTarget.ledBar.osdTitle,
+          brightness: 25
+        )
+    )
     await model.cycleCodecLedBrightness()
-    #expect(overlay.lastState.ledOverlay == LedOverlayInfo(title: "CODEC LED", brightness: 25))
+    #expect(
+      overlay.lastState.ledOverlay
+        == LedOverlayInfo(
+          title: SoundbarCommandController.LedTarget.codecLed.osdTitle,
+          brightness: 25
+        )
+    )
 
     let logoStateWrites = device.writes.filter { $0.path == "settings:/popcorn/ui/ledStatus" }.map(
       \.value

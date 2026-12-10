@@ -5,6 +5,7 @@ import PackageDescription
 
 let package = Package(
   name: "AmbeoCompanion",
+  defaultLocalization: "en",
   platforms: [.macOS(.v14)],
   dependencies: [
     .package(url: "https://github.com/apple/swift-log.git", from: "1.15.1"),
@@ -25,7 +26,8 @@ let package = Package(
         .product(name: "KeyboardShortcuts", package: "KeyboardShortcuts"),
       ],
       path: "Sources/AmbeoCompanion",
-      exclude: ["Info.plist", "AmbeoCompanion.entitlements", "Resources"]
+      exclude: ["Info.plist", "AmbeoCompanion.entitlements", "Resources"],
+      resources: [.process("Localization")]
     ), .testTarget(name: "AmbeoCompanionTests", dependencies: ["AmbeoCompanion", "AmbeoCore"]),
     // Experiments
     .executableTarget(

@@ -26,9 +26,9 @@ public enum LocalNetworkPermissionStatus: Equatable, Sendable {
 
   public var label: String {
     switch self {
-    case .allowed: return "Allowed"
-    case .probing: return "Checking…"
-    case .nothingFound: return "No soundbar found - check Local Network"
+    case .allowed: return L10n.Permissions.allowed
+    case .probing: return L10n.Permissions.localNetworkChecking
+    case .nothingFound: return L10n.Permissions.localNetworkNothingFound
     }
   }
 

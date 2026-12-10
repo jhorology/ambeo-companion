@@ -51,10 +51,10 @@ import Testing
   }
 
   @Test("The UI mapping flags only the warning state") func uiMapping() {
-    #expect(LocalNetworkPermissionStatus.allowed.label == "Allowed")
-    #expect(LocalNetworkPermissionStatus.probing.label == "Checking…")
+    #expect(LocalNetworkPermissionStatus.allowed.label == L10n.Permissions.allowed)
+    #expect(LocalNetworkPermissionStatus.probing.label == L10n.Permissions.localNetworkChecking)
     #expect(
-      LocalNetworkPermissionStatus.nothingFound.label == "No soundbar found - check Local Network"
+      LocalNetworkPermissionStatus.nothingFound.label == L10n.Permissions.localNetworkNothingFound
     )
     #expect(!LocalNetworkPermissionStatus.allowed.isWarning)
     #expect(!LocalNetworkPermissionStatus.probing.isWarning)

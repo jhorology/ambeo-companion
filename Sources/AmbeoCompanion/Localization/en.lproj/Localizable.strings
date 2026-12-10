@@ -1,0 +1,151 @@
+/* App & windows */
+"app.menuBarTitle" = "AMBEO Companion App";
+"app.settingsWindowTitle" = "Settings";
+"app.permissionsWindowTitle" = "Permissions";
+
+/* Menu bar */
+"menu.preset" = "Preset";
+"menu.ambeoSection" = "AMBEO (%@)";
+"menu.ambeoMode" = "AMBEO Mode";
+"menu.ambeoLevel" = "AMBEO Level";
+"menu.nightMode" = "Night Mode";
+"menu.voiceEnhancement" = "Voice Enhancement";
+"menu.smartControl" = "Smart Control...";
+"menu.wakeUpSoundbar" = "Wake Up Soundbar";
+"menu.openLocalNetworkSettings" = "Open Local Network Settings...";
+"menu.permissions" = "Permissions...";
+"menu.settings" = "Settings...";
+"menu.quit" = "Quit Ambeo Companion";
+
+/* Soundbar presets and AMBEO levels */
+"preset.adaptive" = "Adaptive";
+"preset.music" = "Music";
+"preset.movie" = "Movie";
+"preset.news" = "News";
+"preset.neutral" = "Neutral";
+"preset.sports" = "Sports";
+"ambeoLevel.light" = "Light";
+"ambeoLevel.standard" = "Standard";
+"ambeoLevel.boost" = "Boost";
+
+/* Settings window */
+"settings.networkDevice.header" = "Network Device";
+"settings.soundbar.title" = "AMBEO Soundbar";
+"settings.soundbar.subtitle" = "Choose the AMBEO Soundbar to control over your local network.";
+"settings.searching" = "Searching...";
+"settings.selectDevice" = "Select a device";
+"settings.notConnected" = "Not Connected";
+
+"settings.audioDevice.header" = "Target Audio Device";
+"settings.soundOutput.title" = "Sound Output";
+"settings.soundOutput.subtitle" = "Choose the physical audio output for your AMBEO soundbar. If connected via eARC, this is typically the display's audio device.";
+"settings.fallbackFormat.title" = "Fallback Format";
+"settings.fallbackFormat.subtitle" = "Format applied when Dolby Atmos passthrough is inactive, preventing macOS from defaulting to 192 kHz.";
+"settings.fallbackTest.title" = "Fallback Test";
+"settings.fallbackTest.execute" = "Execute";
+
+"settings.preferences.header" = "Preferences";
+"settings.launchAtLogin.title" = "Launch at Login";
+"settings.launchAtLogin.subtitle" = "Automatically start Ambeo Companion when you log in to your Mac.";
+"settings.osdPosition.title" = "OSD Position";
+"settings.osdPosition.subtitle" = "Where the volume overlay appears. macOS shows volume at the top right and brightness at the top center.";
+"settings.stealthRewind.title" = "Stealth Rewind (Experimental)";
+"settings.stealthRewind.subtitle" = "Mute AMBEO during audio format switches and rewind Music.app to 0:00 once the soundbar locks onto the new input format.";
+"settings.stealthRewindDelay.title" = "Stealth Rewind Delay";
+"settings.stealthRewindDelay.subtitle" = "Wait time before unmuting after rewinding to 0:00. Increase if a brief sound leaks before the track restarts; decrease if the beginning of the track is clipped.";
+"settings.atmosBoost.title" = "Atmos Boost";
+"settings.atmosBoost.subtitle" = "Volume offset automatically applied when switching between Dolby Atmos and stereo playback.";
+"settings.autoStandby.title" = "Auto Standby";
+"settings.autoStandby.subtitle" = "Time with no audio playback before the soundbar enters eco standby mode.";
+"settings.autoStandby.off" = "Off (Never)";
+"settings.autoStandby.minutes" = "%d minutes";
+"settings.language.title" = "Language";
+"settings.language.subtitle" = "Overrides the macOS language for this app. Shortcut recorders and system permission prompts switch after relaunching.";
+"settings.language.system" = "System Default";
+
+"settings.shortcuts.header" = "Shortcuts";
+"settings.keyboardShortcuts.title" = "Keyboard Shortcuts";
+"settings.keyboardShortcuts.subtitle" = "Configure Media Key Interception and global shortcuts for volume, audio modes, and LED brightness.";
+"settings.configure" = "Configure...";
+
+/* OSD position */
+"overlayPosition.center" = "Center";
+"overlayPosition.topCenter" = "Top Center";
+"overlayPosition.topRight" = "Top Right";
+
+/* Keyboard shortcuts sheet */
+"shortcuts.volume.header" = "Volume & Media Keys";
+"shortcuts.mediaKey.title" = "Media Key Interception";
+"shortcuts.mediaKey.subtitle" = "Allow this app to intercept Magic Keyboard media keys to synchronize volume with AMBEO. Turn off to assign custom volume and mute shortcuts.";
+"shortcuts.volumeUp.title" = "Volume Up";
+"shortcuts.volumeUp.subtitle" = "Increase soundbar volume.";
+"shortcuts.volumeDown.title" = "Volume Down";
+"shortcuts.volumeDown.subtitle" = "Decrease soundbar volume.";
+"shortcuts.mute.title" = "Mute";
+"shortcuts.mute.subtitle" = "Toggle soundbar mute On or Off.";
+
+"shortcuts.soundbar.header" = "Soundbar & Audio";
+"shortcuts.wakeUp.title" = "Wake Up Soundbar";
+"shortcuts.wakeUp.subtitle" = "Wake up the soundbar and reconnect HDMI TV audio when in standby.";
+"shortcuts.ambeoMode.title" = "AMBEO 3D Mode";
+"shortcuts.ambeoMode.subtitle" = "Toggle AMBEO 3D sound processing On or Off.";
+"shortcuts.ambeoLevel.title" = "AMBEO 3D Level";
+"shortcuts.ambeoLevel.subtitle" = "Cycle through Light, Standard, and Boost intensity levels.";
+"shortcuts.preset.title" = "Audio Preset";
+"shortcuts.preset.subtitle" = "Cycle through Adaptive, Music, Movie, News, Neutral, and Sports.";
+"shortcuts.nightMode.title" = "Night Mode";
+"shortcuts.nightMode.subtitle" = "Toggle dynamic range compression for late-night listening.";
+"shortcuts.voiceEnhancement.title" = "Voice Enhancement";
+"shortcuts.voiceEnhancement.subtitle" = "Toggle dialogue clarity enhancement.";
+
+"shortcuts.led.header" = "LED Brightness";
+"shortcuts.allLeds.title" = "All LEDs";
+"shortcuts.allLeds.subtitle" = "Cycle LED Bar, AMBEO Logo, and Codec LED together through Off, 25%, 50%, and 100%.";
+"shortcuts.ledBar.title" = "LED Bar";
+"shortcuts.ledBar.subtitle" = "Cycle top LED bar brightness through Off, 25%, 50%, and 100%.";
+"shortcuts.ambeoLogo.title" = "AMBEO Logo";
+"shortcuts.ambeoLogo.subtitle" = "Cycle front AMBEO logo brightness through Off, 25%, 50%, and 100%.";
+"shortcuts.codecLed.title" = "Codec LED";
+"shortcuts.codecLed.subtitle" = "Cycle codec indicator LED brightness through Off, 25%, 50%, and 100%.";
+
+"shortcuts.done" = "Done";
+
+/* Permissions window */
+"permissions.title" = "Set Up Permissions";
+"permissions.intro" = "Allow these permissions to control your AMBEO volume with media keys, enable Stealth Rewind with Apple Music, and let the app find the soundbar on your network.";
+"permissions.systemSettingsHint" = "In System Settings > Privacy & Security, enable Ambeo Companion. If it is missing, use + to add this app from %@.";
+"permissions.relaunchHint" = "If macOS asks you to quit and reopen the app, do so. After rebuilding, an enabled switch may need to be turned off and on again.";
+"permissions.checkAgain" = "Check Again";
+"permissions.continue" = "Continue";
+"permissions.setUpLater" = "Set Up Later";
+"permissions.openSettings" = "Open Settings";
+"permissions.allowAccess" = "Allow Access";
+"permissions.allowed" = "Allowed";
+"permissions.permissionNeeded" = "Permission Needed";
+"permissions.musicNotRunning" = "Music.app Not Running";
+
+"permissions.accessibility.title" = "Accessibility";
+"permissions.deviceControl.title" = "Device Control and Data Access";
+"permissions.accessibility.explanation" = "Lets Ambeo Companion intercept volume and mute keys and prevent macOS from handling them twice.";
+"permissions.musicAutomation.title" = "Automation (Music.app)";
+"permissions.musicAutomation.explanation" = "Lets Ambeo Companion detect Apple Music playback and rewind tracks to 0:00 after an audio format switch (Stealth Rewind).";
+
+"permissions.localNetwork.title" = "Local Network";
+"permissions.localNetwork.explanation" = "Lets Ambeo Companion discover the soundbar over the local network (mDNS). macOS asks once on first use; while it is off, discovery stays empty and no soundbar can be selected.";
+"permissions.localNetwork.checking" = "Checking…";
+"permissions.localNetwork.nothingFound" = "No soundbar found - check Local Network";
+
+/* Volume OSD */
+"overlay.night" = "Night";
+"overlay.voice" = "Voice";
+"overlay.eco" = "Eco";
+"overlay.powerOn" = "On";
+"overlay.powerStandby" = "Stby";
+"overlay.noStandby" = "NoStby";
+"overlay.standbyMinutes" = "%dm";
+"overlay.off" = "Off";
+"overlay.muted" = "Muted";
+"overlay.allLeds" = "ALL LEDS";
+"overlay.ledBar" = "LED BAR";
+"overlay.logoLed" = "LOGO LED";
+"overlay.codecLed" = "CODEC LED";

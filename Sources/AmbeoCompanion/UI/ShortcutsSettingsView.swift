@@ -13,89 +13,90 @@ struct ShortcutsSettingsView: View {
         // --- Section 1: Volume & Media Keys ---
         Section {
           LabeledDescription(
-            title: "Media Key Interception",
-            subtitle:
-              "Allow this app to intercept Magic Keyboard media keys to synchronize volume with AMBEO. Turn off to assign custom volume and mute shortcuts."
+            title: L10n.Shortcuts.mediaKeyTitle,
+            subtitle: L10n.Shortcuts.mediaKeySubtitle
           ) {
             Toggle("", isOn: $model.settings.mediaKeyEnabled).labelsHidden().toggleStyle(.switch)
           }
 
           if !model.settings.mediaKeyEnabled {
-            LabeledDescription(title: "Volume Up", subtitle: "Increase soundbar volume.") {
-              KeyboardShortcuts.Recorder(for: .volumeUp)
-            }
+            LabeledDescription(
+              title: L10n.Shortcuts.volumeUpTitle,
+              subtitle: L10n.Shortcuts.volumeUpSubtitle
+            ) { KeyboardShortcuts.Recorder(for: .volumeUp) }
 
-            LabeledDescription(title: "Volume Down", subtitle: "Decrease soundbar volume.") {
-              KeyboardShortcuts.Recorder(for: .volumeDown)
-            }
+            LabeledDescription(
+              title: L10n.Shortcuts.volumeDownTitle,
+              subtitle: L10n.Shortcuts.volumeDownSubtitle
+            ) { KeyboardShortcuts.Recorder(for: .volumeDown) }
 
-            LabeledDescription(title: "Mute", subtitle: "Toggle soundbar mute On or Off.") {
-              KeyboardShortcuts.Recorder(for: .toggleMute)
-            }
+            LabeledDescription(
+              title: L10n.Shortcuts.muteTitle,
+              subtitle: L10n.Shortcuts.muteSubtitle
+            ) { KeyboardShortcuts.Recorder(for: .toggleMute) }
           }
         } header: {
-          Text("Volume & Media Keys")
+          Text(L10n.Shortcuts.volumeHeader)
         }
 
         // --- Section 2: Soundbar & Audio ---
         Section {
           LabeledDescription(
-            title: "Wake Up Soundbar",
-            subtitle: "Wake up the soundbar and reconnect HDMI TV audio when in standby."
+            title: L10n.Shortcuts.wakeUpTitle,
+            subtitle: L10n.Shortcuts.wakeUpSubtitle
           ) { KeyboardShortcuts.Recorder(for: .wakeUpSoundbar) }
 
           LabeledDescription(
-            title: "AMBEO 3D Mode",
-            subtitle: "Toggle AMBEO 3D sound processing On or Off."
+            title: L10n.Shortcuts.ambeoModeTitle,
+            subtitle: L10n.Shortcuts.ambeoModeSubtitle
           ) { KeyboardShortcuts.Recorder(for: .toggleAmbeoMode) }
 
           LabeledDescription(
-            title: "AMBEO 3D Level",
-            subtitle: "Cycle through Light, Standard, and Boost intensity levels."
+            title: L10n.Shortcuts.ambeoLevelTitle,
+            subtitle: L10n.Shortcuts.ambeoLevelSubtitle
           ) { KeyboardShortcuts.Recorder(for: .cycleAmbeoLevel) }
 
           LabeledDescription(
-            title: "Audio Preset",
-            subtitle: "Cycle through Adaptive, Music, Movie, News, Neutral, and Sports."
+            title: L10n.Shortcuts.presetTitle,
+            subtitle: L10n.Shortcuts.presetSubtitle
           ) { KeyboardShortcuts.Recorder(for: .cyclePreset) }
 
           LabeledDescription(
-            title: "Night Mode",
-            subtitle: "Toggle dynamic range compression for late-night listening."
+            title: L10n.Shortcuts.nightModeTitle,
+            subtitle: L10n.Shortcuts.nightModeSubtitle
           ) { KeyboardShortcuts.Recorder(for: .toggleNightMode) }
 
           LabeledDescription(
-            title: "Voice Enhancement",
-            subtitle: "Toggle dialogue clarity enhancement."
+            title: L10n.Shortcuts.voiceEnhancementTitle,
+            subtitle: L10n.Shortcuts.voiceEnhancementSubtitle
           ) { KeyboardShortcuts.Recorder(for: .toggleVoiceEnhancement) }
         } header: {
-          Text("Soundbar & Audio")
+          Text(L10n.Shortcuts.soundbarHeader)
         }
 
         // --- Section 3: LED Brightness ---
         Section {
           LabeledDescription(
-            title: "All LEDs",
-            subtitle:
-              "Cycle LED Bar, AMBEO Logo, and Codec LED together through Off, 25%, 50%, and 100%."
+            title: L10n.Shortcuts.allLedsTitle,
+            subtitle: L10n.Shortcuts.allLedsSubtitle
           ) { KeyboardShortcuts.Recorder(for: .cycleAllLedsBrightness) }
 
           LabeledDescription(
-            title: "LED Bar",
-            subtitle: "Cycle top LED bar brightness through Off, 25%, 50%, and 100%."
+            title: L10n.Shortcuts.ledBarTitle,
+            subtitle: L10n.Shortcuts.ledBarSubtitle
           ) { KeyboardShortcuts.Recorder(for: .cycleLedBarBrightness) }
 
           LabeledDescription(
-            title: "AMBEO Logo",
-            subtitle: "Cycle front AMBEO logo brightness through Off, 25%, 50%, and 100%."
+            title: L10n.Shortcuts.ambeoLogoTitle,
+            subtitle: L10n.Shortcuts.ambeoLogoSubtitle
           ) { KeyboardShortcuts.Recorder(for: .cycleAmbeoLogoBrightness) }
 
           LabeledDescription(
-            title: "Codec LED",
-            subtitle: "Cycle codec indicator LED brightness through Off, 25%, 50%, and 100%."
+            title: L10n.Shortcuts.codecLedTitle,
+            subtitle: L10n.Shortcuts.codecLedSubtitle
           ) { KeyboardShortcuts.Recorder(for: .cycleCodecLedBrightness) }
         } header: {
-          Text("LED Brightness")
+          Text(L10n.Shortcuts.ledHeader)
         }
       }.formStyle(.grouped)
 
@@ -103,7 +104,7 @@ struct ShortcutsSettingsView: View {
 
       HStack {
         Spacer()
-        Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+        Button(L10n.Shortcuts.done) { dismiss() }.keyboardShortcut(.defaultAction)
       }.padding(.horizontal, 20).padding(.vertical, 12)
     }.frame(width: 450, height: 480)
   }

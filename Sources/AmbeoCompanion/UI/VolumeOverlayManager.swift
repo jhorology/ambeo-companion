@@ -352,19 +352,24 @@ struct VolumeOverlayView: View {
       StatusPillRow {
         statusPill(
           icon: "moon.fill",
-          title: "Night",
+          title: L10n.Overlay.night,
           isActive: state.isNightMode,
           activeColor: ledPurple
         )
 
         statusPill(
           icon: "waveform.and.person.filled",
-          title: "Voice",
+          title: L10n.Overlay.voice,
           isActive: state.isVoiceEnhancement,
           activeColor: .cyan
         )
 
-        statusPill(icon: "leaf.fill", title: "Eco", isActive: state.isEcoMode, activeColor: .green)
+        statusPill(
+          icon: "leaf.fill",
+          title: L10n.Overlay.eco,
+          isActive: state.isEcoMode,
+          activeColor: .green
+        )
 
         statusPill(
           icon: "clock.badge.checkmark",
@@ -375,7 +380,7 @@ struct VolumeOverlayView: View {
 
         statusPill(
           icon: "power",
-          title: state.powerTarget == "online" ? "On" : "Stby",
+          title: state.powerTarget == "online" ? L10n.Overlay.powerOn : L10n.Overlay.powerStandby,
           isActive: state.powerTarget == "online",
           activeColor: .green
         )
@@ -418,8 +423,10 @@ struct VolumeOverlayView: View {
   }
 
   private var gaugeValueText: String {
-    if let led = state.ledOverlay { return led.brightness <= 0 ? "Off" : "\(led.brightness)%" }
-    return state.isMuted ? "Muted" : "\(Int(state.volume * 100))%"
+    if let led = state.ledOverlay {
+      return led.brightness <= 0 ? L10n.Overlay.off : "\(led.brightness)%"
+    }
+    return state.isMuted ? L10n.Overlay.muted : "\(Int(state.volume * 100))%"
   }
 
   private var volumeGaugeWithTicks: some View {
@@ -454,18 +461,19 @@ struct VolumeOverlayView: View {
       // Left side: AMBEO logo & optional DOLBY ATMOS
       HStack(alignment: .center, spacing: 10) {
         // Product LED-style AMBEO text with opaque saturation/brightness modulation and flash
-        Text("AMBΞO").font(.system(size: 17, weight: .heavy, design: .default)).tracking(3.5)
-          .foregroundStyle(ambeoLogoColor).shadow(
-            color: state.isAmbeoMode ? ambeoLogoColor.opacity(0.9 * logoGlowIntensity) : .clear,
-            radius: 6,
-            x: 0,
-            y: 0
-          ).shadow(
-            color: state.isAmbeoMode ? ambeoLogoColor.opacity(0.4 * logoGlowIntensity) : .clear,
-            radius: 14,
-            x: 0,
-            y: 0
-          )
+        Text(verbatim: "AMBΞO").font(.system(size: 17, weight: .heavy, design: .default)).tracking(
+          3.5
+        ).foregroundStyle(ambeoLogoColor).shadow(
+          color: state.isAmbeoMode ? ambeoLogoColor.opacity(0.9 * logoGlowIntensity) : .clear,
+          radius: 6,
+          x: 0,
+          y: 0
+        ).shadow(
+          color: state.isAmbeoMode ? ambeoLogoColor.opacity(0.4 * logoGlowIntensity) : .clear,
+          radius: 14,
+          x: 0,
+          y: 0
+        )
 
         if state.isAtmos { dolbyAtmosBadge.transition(.opacity) }
       }
@@ -486,8 +494,9 @@ struct VolumeOverlayView: View {
       } else if let preset = state.audioPreset {
         HStack(spacing: 4) {
           Image(systemName: presetIcon(preset.lowercased())).font(.system(size: 10, weight: .bold))
-          Text(preset.uppercased()).font(.system(size: 10, weight: .heavy, design: .rounded))
-            .tracking(0.8)
+          Text(L10n.Soundbar.presetName(preset).uppercased()).font(
+            .system(size: 10, weight: .heavy, design: .rounded)
+          ).tracking(0.8)
         }.foregroundStyle(activeLedColor).shadow(
           color: activeLedColor.opacity(0.8),
           radius: 5,
@@ -502,7 +511,9 @@ struct VolumeOverlayView: View {
   private var dolbyAtmosBadge: some View {
     HStack(spacing: 4.5) {
       dolbyDoubleDIcon
-      Text("ATMOS").font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(0.8)
+      Text(verbatim: "ATMOS").font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(
+        0.8
+      )
     }.foregroundStyle(activeLedColor).shadow(
       color: activeLedColor.opacity(0.8),
       radius: 5,
@@ -580,8 +591,8 @@ struct VolumeOverlayView: View {
   }
 
   private func formatStandby(_ seconds: Int) -> String {
-    if seconds == 0 { return "NoStby" }
-    return "\(seconds / 60)m"
+    if seconds == 0 { return L10n.Overlay.noStandby }
+    return L10n.Overlay.standbyMinutes(seconds / 60)
   }
 
   private var iconName: String {

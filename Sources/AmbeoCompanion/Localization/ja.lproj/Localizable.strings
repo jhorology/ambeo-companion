@@ -1,0 +1,151 @@
+/* App & windows */
+"app.menuBarTitle" = "AMBEO Companion App";
+"app.settingsWindowTitle" = "設定";
+"app.permissionsWindowTitle" = "アクセス権";
+
+/* Menu bar */
+"menu.preset" = "プリセット";
+"menu.ambeoSection" = "AMBEO（%@）";
+"menu.ambeoMode" = "AMBEOモード";
+"menu.ambeoLevel" = "AMBEOレベル";
+"menu.nightMode" = "ナイトモード";
+"menu.voiceEnhancement" = "ボイスエンハンスメント";
+"menu.smartControl" = "Smart Control…";
+"menu.wakeUpSoundbar" = "サウンドバーをスリープ解除";
+"menu.openLocalNetworkSettings" = "ローカルネットワーク設定を開く…";
+"menu.permissions" = "アクセス権…";
+"menu.settings" = "設定…";
+"menu.quit" = "Ambeo Companionを終了";
+
+/* Soundbar presets and AMBEO levels */
+"preset.adaptive" = "アダプティブ";
+"preset.music" = "ミュージック";
+"preset.movie" = "ムービー";
+"preset.news" = "ニュース";
+"preset.neutral" = "ニュートラル";
+"preset.sports" = "スポーツ";
+"ambeoLevel.light" = "ライト";
+"ambeoLevel.standard" = "スタンダード";
+"ambeoLevel.boost" = "ブースト";
+
+/* Settings window */
+"settings.networkDevice.header" = "ネットワークデバイス";
+"settings.soundbar.title" = "AMBEO サウンドバー";
+"settings.soundbar.subtitle" = "ローカルネットワーク経由で操作するAMBEO サウンドバーを選択します。";
+"settings.searching" = "検索中…";
+"settings.selectDevice" = "デバイスを選択";
+"settings.notConnected" = "未接続";
+
+"settings.audioDevice.header" = "対象オーディオデバイス";
+"settings.soundOutput.title" = "サウンド出力";
+"settings.soundOutput.subtitle" = "AMBEO サウンドバーにつながる物理オーディオ出力を選択します。eARCで接続している場合は、通常ディスプレイのオーディオデバイスです。";
+"settings.fallbackFormat.title" = "フォールバックフォーマット";
+"settings.fallbackFormat.subtitle" = "Dolby Atmosのパススルーが無効なときに適用するフォーマット。macOSが192 kHzに切り替わるのを防ぎます。";
+"settings.fallbackTest.title" = "フォールバックのテスト";
+"settings.fallbackTest.execute" = "実行";
+
+"settings.preferences.header" = "環境設定";
+"settings.launchAtLogin.title" = "ログイン時に起動";
+"settings.launchAtLogin.subtitle" = "Macにログインしたときに Ambeo Companion を自動的に起動します。";
+"settings.osdPosition.title" = "OSDの位置";
+"settings.osdPosition.subtitle" = "音量オーバーレイの表示位置。macOSは音量を右上、明るさを中央上部に表示します。";
+"settings.stealthRewind.title" = "ステルス巻き戻し（実験的）";
+"settings.stealthRewind.subtitle" = "オーディオフォーマットの切り替え中はAMBEOをミュートし、サウンドバーが新しい入力フォーマットを認識したらミュージックAppを0:00に巻き戻します。";
+"settings.stealthRewindDelay.title" = "ステルス巻き戻しの待機時間";
+"settings.stealthRewindDelay.subtitle" = "0:00に巻き戻してからミュートを解除するまでの待機時間。曲の再開前に音が漏れる場合は長く、曲の冒頭が欠ける場合は短くしてください。";
+"settings.atmosBoost.title" = "Atmosブースト";
+"settings.atmosBoost.subtitle" = "Dolby Atmosとステレオの再生が切り替わるときに自動で適用する音量オフセット。";
+"settings.autoStandby.title" = "自動スタンバイ";
+"settings.autoStandby.subtitle" = "オーディオ再生がない状態が続いてから、サウンドバーがエコスタンバイモードに入るまでの時間。";
+"settings.autoStandby.off" = "オフ（しない）";
+"settings.autoStandby.minutes" = "%d分";
+"settings.language.title" = "言語";
+"settings.language.subtitle" = "このアプリで使う言語をmacOSの設定から変更します。ショートカットの入力欄とシステムのアクセス許可ダイアログは、アプリの再起動後に切り替わります。";
+"settings.language.system" = "システムのデフォルト";
+
+"settings.shortcuts.header" = "ショートカット";
+"settings.keyboardShortcuts.title" = "キーボードショートカット";
+"settings.keyboardShortcuts.subtitle" = "メディアキーのインターセプトと、音量・オーディオモード・LEDの明るさのグローバルショートカットを設定します。";
+"settings.configure" = "設定…";
+
+/* OSD position */
+"overlayPosition.center" = "中央";
+"overlayPosition.topCenter" = "中央上部";
+"overlayPosition.topRight" = "右上";
+
+/* Keyboard shortcuts sheet */
+"shortcuts.volume.header" = "音量とメディアキー";
+"shortcuts.mediaKey.title" = "メディアキーのインターセプト";
+"shortcuts.mediaKey.subtitle" = "Magic Keyboardのメディアキーをこのアプリで受け取り、音量をAMBEOと同期します。オフにすると、音量とミュートに独自のショートカットを割り当てられます。";
+"shortcuts.volumeUp.title" = "音量を上げる";
+"shortcuts.volumeUp.subtitle" = "サウンドバーの音量を上げます。";
+"shortcuts.volumeDown.title" = "音量を下げる";
+"shortcuts.volumeDown.subtitle" = "サウンドバーの音量を下げます。";
+"shortcuts.mute.title" = "ミュート";
+"shortcuts.mute.subtitle" = "サウンドバーのミュートのオン／オフを切り替えます。";
+
+"shortcuts.soundbar.header" = "サウンドバーとオーディオ";
+"shortcuts.wakeUp.title" = "サウンドバーをスリープ解除";
+"shortcuts.wakeUp.subtitle" = "スタンバイ中のサウンドバーを起動し、HDMI TVの音声を再接続します。";
+"shortcuts.ambeoMode.title" = "AMBEO 3Dモード";
+"shortcuts.ambeoMode.subtitle" = "AMBEO 3Dサウンド処理のオン／オフを切り替えます。";
+"shortcuts.ambeoLevel.title" = "AMBEO 3Dレベル";
+"shortcuts.ambeoLevel.subtitle" = "ライト、スタンダード、ブーストの強さを順に切り替えます。";
+"shortcuts.preset.title" = "オーディオプリセット";
+"shortcuts.preset.subtitle" = "アダプティブ、ミュージック、ムービー、ニュース、ニュートラル、スポーツを順に切り替えます。";
+"shortcuts.nightMode.title" = "ナイトモード";
+"shortcuts.nightMode.subtitle" = "深夜のリスニング向けにダイナミックレンジ圧縮を切り替えます。";
+"shortcuts.voiceEnhancement.title" = "ボイスエンハンスメント";
+"shortcuts.voiceEnhancement.subtitle" = "セリフを聞き取りやすくする補正を切り替えます。";
+
+"shortcuts.led.header" = "LEDの明るさ";
+"shortcuts.allLeds.title" = "すべてのLED";
+"shortcuts.allLeds.subtitle" = "LEDバー、AMBEOロゴ、コーデックLEDをまとめて、オフ、25%、50%、100%の順に切り替えます。";
+"shortcuts.ledBar.title" = "LEDバー";
+"shortcuts.ledBar.subtitle" = "上部LEDバーの明るさをオフ、25%、50%、100%の順に切り替えます。";
+"shortcuts.ambeoLogo.title" = "AMBEOロゴ";
+"shortcuts.ambeoLogo.subtitle" = "前面AMBEOロゴの明るさをオフ、25%、50%、100%の順に切り替えます。";
+"shortcuts.codecLed.title" = "コーデックLED";
+"shortcuts.codecLed.subtitle" = "コーデックインジケータLEDの明るさをオフ、25%、50%、100%の順に切り替えます。";
+
+"shortcuts.done" = "完了";
+
+/* Permissions window */
+"permissions.title" = "アクセス権の設定";
+"permissions.intro" = "メディアキーでのAMBEOの音量操作、Apple Musicでのステルス巻き戻し、ネットワーク上のサウンドバーの検出には、以下のアクセス権が必要です。";
+"permissions.systemSettingsHint" = "「システム設定」>「プライバシーとセキュリティ」で Ambeo Companion を有効にしてください。一覧にない場合は「+」で %@ からこのアプリを追加してください。";
+"permissions.relaunchHint" = "macOSからアプリの終了と再起動を求められた場合は、指示に従ってください。再ビルド後は、有効になっているスイッチを一度オフにしてからオンに戻す必要がある場合があります。";
+"permissions.checkAgain" = "再確認";
+"permissions.continue" = "続ける";
+"permissions.setUpLater" = "あとで設定";
+"permissions.openSettings" = "設定を開く";
+"permissions.allowAccess" = "アクセスを許可";
+"permissions.allowed" = "許可済み";
+"permissions.permissionNeeded" = "許可が必要";
+"permissions.musicNotRunning" = "ミュージックAppが起動していません";
+
+"permissions.accessibility.title" = "アクセシビリティ";
+"permissions.deviceControl.title" = "デバイスの制御とデータへのアクセス";
+"permissions.accessibility.explanation" = "Ambeo Companion が音量キーとミュートキーを受け取り、macOSが二重に処理しないようにします。";
+"permissions.musicAutomation.title" = "オートメーション（ミュージックApp）";
+"permissions.musicAutomation.explanation" = "Ambeo Companion がApple Musicの再生を検出し、オーディオフォーマットの切り替え後に曲を0:00に巻き戻せるようにします（ステルス巻き戻し）。";
+
+"permissions.localNetwork.title" = "ローカルネットワーク";
+"permissions.localNetwork.explanation" = "Ambeo Companion がローカルネットワーク（mDNS）でサウンドバーを検出できるようにします。macOSは初回使用時に一度だけ確認します。オフの間は検出結果が空のままで、サウンドバーを選択できません。";
+"permissions.localNetwork.checking" = "確認中…";
+"permissions.localNetwork.nothingFound" = "サウンドバーが見つかりません - ローカルネットワークを確認してください";
+
+/* Volume OSD */
+"overlay.night" = "ナイト";
+"overlay.voice" = "ボイス";
+"overlay.eco" = "エコ";
+"overlay.powerOn" = "オン";
+"overlay.powerStandby" = "待機";
+"overlay.noStandby" = "待機なし";
+"overlay.standbyMinutes" = "%d分";
+"overlay.off" = "オフ";
+"overlay.muted" = "消音";
+"overlay.allLeds" = "全LED";
+"overlay.ledBar" = "LEDバー";
+"overlay.logoLed" = "ロゴLED";
+"overlay.codecLed" = "コーデックLED";

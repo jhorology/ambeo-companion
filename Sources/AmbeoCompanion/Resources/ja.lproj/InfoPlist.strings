@@ -1,0 +1,2 @@
+"NSAppleEventsUsageDescription" = "Ambeo Companion は、オーディオフォーマットの切り替え時（ステルス巻き戻し）に再生状態を確認して曲を巻き戻すため、ミュージックへのアクセスを必要とします。";
+"NSLocalNetworkUsageDescription" = "Ambeo Companion は、ローカルネットワーク（mDNS）上のAMBEO サウンドバーを検出し、HTTP経由で設定の読み取りと変更を行います。";

@@ -12,20 +12,16 @@ enum MediaKeyPermission: CaseIterable, Identifiable {
   var title: String {
     switch self {
     case .accessibility:
-      if #available(macOS 27, *) { return "Device Control and Data Access" }
-      return "Accessibility"
-    case .musicAutomation: return "Automation (Music.app)"
+      if #available(macOS 27, *) { return L10n.Permissions.deviceControlTitle }
+      return L10n.Permissions.accessibilityTitle
+    case .musicAutomation: return L10n.Permissions.musicAutomationTitle
     }
   }
 
   var explanation: String {
     switch self {
-    case .accessibility:
-      return
-        "Lets Ambeo Companion intercept volume and mute keys and prevent macOS from handling them twice."
-    case .musicAutomation:
-      return
-        "Lets Ambeo Companion detect Apple Music playback and rewind tracks to 0:00 after an audio format switch (Stealth Rewind)."
+    case .accessibility: return L10n.Permissions.accessibilityExplanation
+    case .musicAutomation: return L10n.Permissions.musicAutomationExplanation
     }
   }
 
@@ -88,12 +84,13 @@ struct MediaKeyPermissions: Equatable {
 
   func statusLabel(for permission: MediaKeyPermission) -> String {
     switch permission {
-    case .accessibility: return isGranted(permission) ? "Allowed" : "Permission Needed"
+    case .accessibility:
+      return isGranted(permission) ? L10n.Permissions.allowed : L10n.Permissions.permissionNeeded
     case .musicAutomation:
       switch musicAutomation {
-      case .granted: return "Allowed"
-      case .musicNotRunning: return "Music.app Not Running"
-      case .notDetermined, .denied: return "Permission Needed"
+      case .granted: return L10n.Permissions.allowed
+      case .musicNotRunning: return L10n.Permissions.musicNotRunning
+      case .notDetermined, .denied: return L10n.Permissions.permissionNeeded
       }
     }
   }
@@ -113,11 +110,11 @@ struct MediaKeyPermissions: Equatable {
 
   func actionTitle(for permission: MediaKeyPermission) -> String {
     switch permission {
-    case .accessibility: return "Open Settings"
+    case .accessibility: return L10n.Permissions.openSettings
     case .musicAutomation:
       switch musicAutomation {
-      case .granted, .denied: return "Open Settings"
-      case .notDetermined, .musicNotRunning: return "Allow Access"
+      case .granted, .denied: return L10n.Permissions.openSettings
+      case .notDetermined, .musicNotRunning: return L10n.Permissions.allowAccess
       }
     }
   }

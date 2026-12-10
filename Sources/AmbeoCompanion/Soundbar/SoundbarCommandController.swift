@@ -13,10 +13,10 @@ import Logging
 
     nonisolated var osdTitle: String {
       switch self {
-      case .all: return "ALL LEDS"
-      case .ledBar: return "LED BAR"
-      case .ambeoLogo: return "LOGO LED"
-      case .codecLed: return "CODEC LED"
+      case .all: return L10n.Overlay.allLeds
+      case .ledBar: return L10n.Overlay.ledBar
+      case .ambeoLogo: return L10n.Overlay.logoLed
+      case .codecLed: return L10n.Overlay.codecLed
       }
     }
   }

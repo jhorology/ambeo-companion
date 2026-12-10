@@ -81,40 +81,43 @@ import SwiftUI
   }
 
   var body: some Scene {
-    MenuBarExtra("AMBEO Companion App", systemImage: "waveform.circle.fill") {
+    MenuBarExtra(L10n.App.menuBarTitle, systemImage: "waveform.circle.fill") {
       VStack {
         if let state = appModel.soundbarState {
-          Section("Preset") {
+          Section(L10n.Menu.preset) {
             Picker(
-              "Preset",
+              L10n.Menu.preset,
               selection: Binding(
                 get: { state.preset.lowercased() },
                 set: { preset in Task { await appModel.setPreset(preset) } }
               )
             ) {
               ForEach(AmbeoEndpoint.Audio.Preset.allPresets, id: \.self) { preset in
-                Label(preset.capitalized, systemImage: Self.presetIcon(preset)).tag(preset)
+                Label(L10n.Soundbar.presetName(preset), systemImage: Self.presetIcon(preset)).tag(
+                  preset
+                )
               }
             }.pickerStyle(.inline).labelsHidden()
           }
 
-          Section("AMBEO (\(state.preset.capitalized))") {
+          Section(L10n.Menu.ambeoSection(preset: L10n.Soundbar.presetName(state.preset))) {
             Toggle(
               isOn: Binding(
                 get: { state.isAmbeoMode },
                 set: { _ in Task { await appModel.toggleAmbeoMode() } }
               )
-            ) { Label("AMBEO Mode", systemImage: "waveform") }
+            ) { Label(L10n.Menu.ambeoMode, systemImage: "waveform") }
 
             Picker(
-              "AMBEO Level",
+              L10n.Menu.ambeoLevel,
               selection: Binding(
                 get: { state.ambeoLevel.lowercased() },
                 set: { level in Task { await appModel.setAmbeoLevel(level) } }
               )
             ) {
               ForEach(AmbeoEndpoint.Audio.AmbeoLevel.allLevels, id: \.self) { level in
-                Label(level.capitalized, systemImage: Self.ambeoLevelIcon(level)).tag(level)
+                Label(L10n.Soundbar.ambeoLevelName(level), systemImage: Self.ambeoLevelIcon(level))
+                  .tag(level)
               }
             }.pickerStyle(.inline).labelsHidden().disabled(!state.isAmbeoMode)
           }
@@ -125,20 +128,20 @@ import SwiftUI
                 get: { state.isNightMode },
                 set: { _ in Task { await appModel.toggleNightMode() } }
               )
-            ) { Label("Night Mode", systemImage: "moon.fill") }
+            ) { Label(L10n.Menu.nightMode, systemImage: "moon.fill") }
 
             Toggle(
               isOn: Binding(
                 get: { state.isVoiceEnhancement },
                 set: { _ in Task { await appModel.toggleVoiceEnhancement() } }
               )
-            ) { Label("Voice Enhancement", systemImage: "waveform.and.person.filled") }
+            ) { Label(L10n.Menu.voiceEnhancement, systemImage: "waveform.and.person.filled") }
           }
 
           Divider()
         }
 
-        Button("Smart Control...", systemImage: "network") {
+        Button(L10n.Menu.smartControl, systemImage: "network") {
           if let device = appModel.networkDevices.first(where: {
             $0.uuid == appModel.settings.ambeoUid
           }), let url = URL(string: "http://\(device.ip)") {
@@ -149,28 +152,26 @@ import SwiftUI
             || !appModel.networkDevices.contains(where: { $0.uuid == appModel.settings.ambeoUid })
         )
 
-        Button("Wake Up Soundbar", systemImage: "bolt.fill") {
+        Button(L10n.Menu.wakeUpSoundbar, systemImage: "bolt.fill") {
           Task { await appModel.wakeUpSoundbar() }
         }.disabled(appModel.ambeoClient == nil)
 
         // Discovery is silent when macOS blocks local-network access (the browser reports no
         // results and every LAN request fails as "offline"), so name the cause in the menu.
         if appModel.localNetworkStatus == .nothingFound {
-          Button("Open Local Network Settings...", systemImage: "exclamationmark.triangle") {
+          Button(L10n.Menu.openLocalNetworkSettings, systemImage: "exclamationmark.triangle") {
             MediaKeyPermission.openPrivacyPane(anchor: "Privacy_LocalNetwork")
           }
         }
 
-        Button("Permissions...", systemImage: "lock.shield") { openPermissionWindow() }
+        Button(L10n.Menu.permissions, systemImage: "lock.shield") { openPermissionWindow() }
 
-        Button("Settings...", systemImage: "gearshape") { openSettingsWindow() }.keyboardShortcut(
-          ",",
-          modifiers: .command
-        )
+        Button(L10n.Menu.settings, systemImage: "gearshape") { openSettingsWindow() }
+          .keyboardShortcut(",", modifiers: .command)
 
         Divider()
 
-        Button("Quit Ambeo Companion", systemImage: "xmark.rectangle") {
+        Button(L10n.Menu.quit, systemImage: "xmark.rectangle") {
           NSApplication.shared.terminate(nil)
         }.keyboardShortcut("q")
       }
@@ -199,11 +200,11 @@ import SwiftUI
         openSettingsWindow()
       }
 
-    Window("Settings", id: "settings-window") {
+    Window(L10n.App.settingsWindowTitle, id: "settings-window") {
       SettingsView().environment(appModel).onReceive(Self.windowWillClose, perform: handleWillClose)
     }.windowStyle(.hiddenTitleBar).defaultSize(width: 450, height: 500)
 
-    Window("Permissions", id: "permissions-window") {
+    Window(L10n.App.permissionsWindowTitle, id: "permissions-window") {
       PermissionOnboardingView().environment(appModel).onReceive(
         Self.windowWillClose,
         perform: handleWillClose

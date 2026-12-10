@@ -64,6 +64,10 @@ import Observation
         // Preview the new spot right away.
         Task { [weak self] in await self?.syncAndShowOverlay() }
       }
+      if settings.language != oldValue.language {
+        Localization.shared.apply(settings.language)
+        settingsStore.applyAppleLanguages(settings.language)
+      }
       if settings.autoStandbySeconds != oldValue.autoStandbySeconds,
         settings.autoStandbySeconds != maxIdleTime
       {
@@ -158,6 +162,7 @@ import Observation
     self.mediaKeyPermissions = MediaKeyPermissions.current(musicPlayer: musicPlayer)
     self.settings = initialSettings ?? settingsStore.load()
     overlay.position = settings.overlayPosition
+    Localization.shared.apply(settings.language)
 
     Self.runningInstance = self
 

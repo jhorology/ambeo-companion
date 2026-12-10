@@ -56,6 +56,18 @@ import ServiceManagement
     }
   }
 
+  // MARK: - Language
+
+  /// Mirrors the override into this app's `AppleLanguages`, the same key macOS writes for a per-app
+  /// language. Strings outside `L10n` (KeyboardShortcuts, permission prompts) read it at launch.
+  func applyAppleLanguages(_ language: AppLanguage) {
+    if let localization = language.localization {
+      defaults.set([localization], forKey: "AppleLanguages")
+    } else {
+      defaults.removeObject(forKey: "AppleLanguages")
+    }
+  }
+
   // MARK: - Launch at Login
 
   func checkLaunchAtLoginStatus() {

@@ -28,39 +28,41 @@ struct SettingsView: View {
       // --- Section 1: Network Device ---
       Section {
         LabeledDescription(
-          title: "AMBEO Soundbar",
-          subtitle: "Choose the AMBEO Soundbar to control over your local network."
+          title: L10n.Settings.soundbarTitle,
+          subtitle: L10n.Settings.soundbarSubtitle
         ) {
           Picker("", selection: $model.settings.ambeoUid) {
             if model.settings.ambeoUid.isEmpty {
-              Text(appModel.networkDevices.isEmpty ? "Searching..." : "Select a device").tag("")
+              Text(
+                appModel.networkDevices.isEmpty
+                  ? L10n.Settings.searching : L10n.Settings.selectDevice
+              ).tag("")
             } else if !appModel.networkDevices.contains(where: {
               $0.uuid == model.settings.ambeoUid
             }) {
               // Selected device is temporarily missing from mDNS results
-              Text("Searching...").tag(model.settings.ambeoUid)
+              Text(L10n.Settings.searching).tag(model.settings.ambeoUid)
             }
             ForEach(appModel.networkDevices) { device in Text(device.name).tag(device.uuid) }
           }.labelsHidden()
         }
       } header: {
-        Text("Network Device")
+        Text(L10n.Settings.networkDeviceHeader)
       }
 
       // --- Section 2: Audio Device ---
       Section {
         LabeledDescription(
-          title: "Sound Output",
-          subtitle:
-            "Choose the physical audio output for your AMBEO soundbar. If connected via eARC, this is typically the display's audio device."
+          title: L10n.Settings.soundOutputTitle,
+          subtitle: L10n.Settings.soundOutputSubtitle
         ) {
           Picker("", selection: soundOutputSelection) {
             if model.settings.audioDeviceUid.isEmpty {
-              Text("Select a device").tag("")
+              Text(L10n.Settings.selectDevice).tag("")
             } else if !availableAudioDevices.contains(where: {
               $0.uid == model.settings.audioDeviceUid
             }) {
-              Text("Not Connected").tag(model.settings.audioDeviceUid)
+              Text(L10n.Settings.notConnected).tag(model.settings.audioDeviceUid)
             }
             ForEach(availableAudioDevices) { device in Text(device.name).tag(device.uid) }
           }.onChange(of: model.settings.audioDeviceUid) { _, newUID in
@@ -69,9 +71,8 @@ struct SettingsView: View {
         }
 
         LabeledDescription(
-          title: "Fallback Format",
-          subtitle:
-            "Format applied when Dolby Atmos passthrough is inactive, preventing macOS from defaulting to 192 kHz."
+          title: L10n.Settings.fallbackFormatTitle,
+          subtitle: L10n.Settings.fallbackFormatSubtitle
         ) {
           Picker("", selection: $model.settings.fallbackAudioFormatID) {
             if !model.settings.fallbackAudioFormatID.isEmpty,
@@ -86,8 +87,8 @@ struct SettingsView: View {
         }
 
         #if DEBUG
-        LabeledDescription(title: "Fallback Test", subtitle: "") {
-          Button("Execute", systemImage: "ladybug.circle") {
+        LabeledDescription(title: L10n.Settings.fallbackTestTitle, subtitle: "") {
+          Button(L10n.Settings.fallbackTestExecute, systemImage: "ladybug.circle") {
             applyFallbackNow(
               formatID: model.settings.fallbackAudioFormatID,
               deviceUID: model.settings.audioDeviceUid
@@ -98,20 +99,28 @@ struct SettingsView: View {
         }
         #endif
       } header: {
-        Text("Target Audio Device")
+        Text(L10n.Settings.audioDeviceHeader)
       }
 
       // --- Section 3: Behavior ---
       Section {
         LabeledDescription(
-          title: "Launch at Login",
-          subtitle: "Automatically start Ambeo Companion when you log in to your Mac."
+          title: L10n.Settings.languageTitle,
+          subtitle: L10n.Settings.languageSubtitle
+        ) {
+          Picker("", selection: $model.settings.language) {
+            ForEach(AppLanguage.allCases, id: \.self) { Text($0.displayName).tag($0) }
+          }.labelsHidden()
+        }
+
+        LabeledDescription(
+          title: L10n.Settings.launchAtLoginTitle,
+          subtitle: L10n.Settings.launchAtLoginSubtitle
         ) { Toggle("", isOn: $model.isLaunchAtLoginEnabled).labelsHidden().toggleStyle(.switch) }
 
         LabeledDescription(
-          title: "OSD Position",
-          subtitle:
-            "Where the volume overlay appears. macOS shows volume at the top right and brightness at the top center."
+          title: L10n.Settings.osdPositionTitle,
+          subtitle: L10n.Settings.osdPositionSubtitle
         ) {
           Picker("", selection: $model.settings.overlayPosition) {
             ForEach(OverlayPosition.allCases, id: \.self) { Text($0.displayName).tag($0) }
@@ -119,17 +128,15 @@ struct SettingsView: View {
         }
 
         LabeledDescription(
-          title: "Stealth Rewind (Experimental)",
-          subtitle:
-            "Mute AMBEO during audio format switches and rewind Music.app to 0:00 once the soundbar locks onto the new input format."
+          title: L10n.Settings.stealthRewindTitle,
+          subtitle: L10n.Settings.stealthRewindSubtitle
         ) {
           Toggle("", isOn: $model.settings.stealthRewindEnabled).labelsHidden().toggleStyle(.switch)
         }
 
         LabeledDescription(
-          title: "Stealth Rewind Delay",
-          subtitle:
-            "Wait time before unmuting after rewinding to 0:00. Increase if a brief sound leaks before the track restarts; decrease if the beginning of the track is clipped."
+          title: L10n.Settings.stealthRewindDelayTitle,
+          subtitle: L10n.Settings.stealthRewindDelaySubtitle
         ) {
           HStack {
             Slider(
@@ -139,7 +146,7 @@ struct SettingsView: View {
               ),
               in: 0...600
             ).frame(width: 150)
-            Text("\(model.settings.stealthRewindDelayMs) ms").monospacedDigit().frame(
+            Text(verbatim: "\(model.settings.stealthRewindDelayMs) ms").monospacedDigit().frame(
               width: 46,
               alignment: .trailing
             )
@@ -147,13 +154,12 @@ struct SettingsView: View {
         }
 
         LabeledDescription(
-          title: "Atmos Boost",
-          subtitle:
-            "Volume offset automatically applied when switching between Dolby Atmos and stereo playback."
+          title: L10n.Settings.atmosBoostTitle,
+          subtitle: L10n.Settings.atmosBoostSubtitle
         ) {
           HStack {
             Slider(value: $model.settings.atmosBoostAmount, in: 0...40, ).frame(width: 150)
-            Text("\(Int(model.settings.atmosBoostAmount))%").monospacedDigit().frame(
+            Text(verbatim: "\(Int(model.settings.atmosBoostAmount))%").monospacedDigit().frame(
               width: 46,
               alignment: .trailing
             )
@@ -161,31 +167,29 @@ struct SettingsView: View {
         }
 
         LabeledDescription(
-          title: "Auto Standby",
-          subtitle: "Time with no audio playback before the soundbar enters eco standby mode."
+          title: L10n.Settings.autoStandbyTitle,
+          subtitle: L10n.Settings.autoStandbySubtitle
         ) {
           Picker("", selection: $model.settings.autoStandbySeconds) {
-            Text("Off (Never)").tag(0)
-            Text("5 minutes").tag(300)
-            Text("10 minutes").tag(600)
-            Text("15 minutes").tag(900)
-            Text("30 minutes").tag(1800)
+            Text(L10n.Settings.autoStandbyOff).tag(0)
+            ForEach([5, 10, 15, 30], id: \.self) { minutes in
+              Text(L10n.Settings.autoStandbyMinutes(minutes)).tag(minutes * 60)
+            }
           }.labelsHidden().disabled(appModel.ambeoClient == nil)
         }
 
       } header: {
-        Text("Preferences")
+        Text(L10n.Settings.preferencesHeader)
       }
 
       // --- Section 4: Shortcuts ---
       Section {
         LabeledDescription(
-          title: "Keyboard Shortcuts",
-          subtitle:
-            "Configure Media Key Interception and global shortcuts for volume, audio modes, and LED brightness."
-        ) { Button("Configure...") { isShortcutsPresented = true } }
+          title: L10n.Settings.keyboardShortcutsTitle,
+          subtitle: L10n.Settings.keyboardShortcutsSubtitle
+        ) { Button(L10n.Settings.configure) { isShortcutsPresented = true } }
       } header: {
-        Text("Shortcuts")
+        Text(L10n.Settings.shortcutsHeader)
       }
 
       // --- Footer: Version ---
@@ -194,7 +198,7 @@ struct SettingsView: View {
           Spacer()
           let version =
             Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.31"
-          Text("Ambeo Companion v\(version)").font(.footnote).foregroundStyle(.tertiary)
+          Text(verbatim: "Ambeo Companion v\(version)").font(.footnote).foregroundStyle(.tertiary)
           Spacer()
         }
       }.listRowBackground(Color.clear)
