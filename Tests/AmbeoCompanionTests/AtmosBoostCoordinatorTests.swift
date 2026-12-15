@@ -5,6 +5,14 @@ import Testing
 @testable import AmbeoCore
 
 @MainActor @Suite("Atmos Boost Coordinator", .serialized) struct AtmosBoostCoordinatorTests {
+  /// Polls instead of sleeping a fixed time: CI runners can be far slower than the grace periods.
+  private func waitUntil(timeout: Duration = .seconds(2), _ condition: () -> Bool) async throws {
+    let deadline = ContinuousClock.now + timeout
+    while !condition(), ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+  }
+
   private func makeHarness(
     muted: Bool = false,
     volume: Int = 30,
@@ -50,7 +58,7 @@ import Testing
     coordinator.evaluateAtmosState(coreAudioAtmos: true)
     #expect(coordinator.isAtmosActive)
 
-    try await Task.sleep(for: .milliseconds(30))
+    try await waitUntil { coordinator.appliedAtmosBoost == 12 }
     #expect(coordinator.appliedAtmosBoost == 12)
     #expect(device.volumeWrites() == [#"{"type":"i32_","i32_":42}"#])
 
@@ -60,7 +68,7 @@ import Testing
     // Still active inside the grace period
     #expect(coordinator.isAtmosActive)
 
-    try await Task.sleep(for: .milliseconds(80))
+    try await waitUntil { !coordinator.isAtmosActive && coordinator.appliedAtmosBoost == 0 }
     #expect(!coordinator.isAtmosActive)
     #expect(coordinator.appliedAtmosBoost == 0)
     #expect(device.volumeWrites().last == #"{"type":"i32_","i32_":30}"#)
@@ -73,7 +81,7 @@ import Testing
     let (coordinator, client, device, defaults, suiteName) = makeHarness(
       volume: 25,
       boostAmount: 10,
-      deactivationGrace: .milliseconds(80)
+      deactivationGrace: .milliseconds(500)
     )
     defer { defaults.removePersistentDomain(forName: suiteName) }
 
@@ -81,15 +89,16 @@ import Testing
     await client.register(AmbeoEndpoint.Player.Mute())
 
     coordinator.evaluateAtmosState(coreAudioAtmos: true)
-    try await Task.sleep(for: .milliseconds(25))
+    try await waitUntil { coordinator.appliedAtmosBoost == 10 }
     #expect(coordinator.appliedAtmosBoost == 10)
     #expect(device.volumeWrites().count == 1)
 
-    // Brief drop followed by re-lock before 80ms expires
+    // Brief drop followed by re-lock well before the 500ms grace expires
     coordinator.evaluateAtmosState(coreAudioAtmos: false)
     try await Task.sleep(for: .milliseconds(20))
     coordinator.evaluateAtmosState(coreAudioAtmos: true)
-    try await Task.sleep(for: .milliseconds(90))
+    // Past the grace period, so a deactivation that was not cancelled would have reverted
+    try await Task.sleep(for: .milliseconds(650))
 
     #expect(coordinator.isAtmosActive)
     #expect(coordinator.appliedAtmosBoost == 10)
@@ -112,7 +121,7 @@ import Testing
     await client.register(AmbeoEndpoint.Player.Volume())
 
     coordinator.evaluateAtmosState(coreAudioAtmos: true)
-    try await Task.sleep(for: .milliseconds(30))
+    try await waitUntil { coordinator.deferredBoostReasonWhileMuted == "apply" }
 
     // Refused while muted
     #expect(coordinator.appliedAtmosBoost == 0)
@@ -123,7 +132,7 @@ import Testing
     device.muted = false
     try await client.set(AmbeoEndpoint.Player.Mute(), valueJSON: #"{"type":"bool_","bool_":false}"#)
     coordinator.replayDeferredVolumeWork(afterUnmute: "test unmute")
-    try await Task.sleep(for: .milliseconds(30))
+    try await waitUntil { coordinator.appliedAtmosBoost == 15 }
 
     #expect(coordinator.deferredBoostReasonWhileMuted == nil)
     #expect(coordinator.appliedAtmosBoost == 15)
