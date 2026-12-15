@@ -197,7 +197,7 @@ struct SettingsView: View {
         HStack {
           Spacer()
           let version =
-            Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.32"
+            Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.33"
           Text(verbatim: "Ambeo Companion v\(version)").font(.footnote).foregroundStyle(.tertiary)
           Spacer()
         }
