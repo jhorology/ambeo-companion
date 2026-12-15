@@ -114,6 +114,7 @@
 "permissions.title" = "アクセス権の設定";
 "permissions.intro" = "メディアキーでのAMBEOの音量操作、Apple Musicでのステルス巻き戻し、ネットワーク上のサウンドバーの検出には、以下のアクセス権が必要です。";
 "permissions.systemSettingsHint" = "「システム設定」>「プライバシーとセキュリティ」で Ambeo Companion を有効にしてください。一覧にない場合は「+」で %@ からこのアプリを追加してください。";
+"permissions.systemSettingsHint.override" = "「システム設定」>「プライバシーとセキュリティ」>「システムとアプリの保護の上書き」で「+」をクリックし、Ambeo Companion を選択します（「最近の要求」にない場合は %@ から選択）。続けて「システム保護を上書き」を選び、表示される警告をそれぞれ確認してください。「アプリを選択」では動作しません。音量キーは特定のアプリではなくmacOSが受け取るため、受け取るにはMac全体へのアクセスが必要です。";
 "permissions.relaunchHint" = "macOSからアプリの終了と再起動を求められた場合は、指示に従ってください。再ビルド後は、有効になっているスイッチを一度オフにしてからオンに戻す必要がある場合があります。";
 "permissions.checkAgain" = "再確認";
 "permissions.continue" = "続ける";
@@ -126,6 +127,10 @@
 
 "permissions.accessibility.title" = "アクセシビリティ";
 "permissions.deviceControl.title" = "デバイスの制御とデータへのアクセス";
+"permissions.systemControl.title" = "システムとアプリの保護の上書き";
+"permissions.systemControl.limited" = "選択したアプリのみ";
+"permissions.systemControl.needsOverride" = "「システム保護を上書き」が必要";
+"permissions.mediaKeyTap.failed" = "動作していません - スイッチをオフにしてからオンにしてください";
 "permissions.accessibility.explanation" = "Ambeo Companion が音量キーとミュートキーを受け取り、macOSが二重に処理しないようにします。";
 "permissions.musicAutomation.title" = "オートメーション（ミュージックApp）";
 "permissions.musicAutomation.explanation" = "Ambeo Companion がApple Musicの再生を検出し、オーディオフォーマットの切り替え後に曲を0:00に巻き戻せるようにします（ステルス巻き戻し）。";

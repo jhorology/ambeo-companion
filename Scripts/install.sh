@@ -46,6 +46,9 @@ BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${DEST}/Con
 echo "==> [3/4] Reset privacy grants for ${BUNDLE_ID}"
 # Clear the previous cdhash. A switch that still looks on is not valid after re-signing.
 tccutil reset Accessibility "$BUNDLE_ID" || echo "Warning: Failed to reset Accessibility permissions."
+# A consuming event tap is gated by PostEvent, listed under Accessibility (System & App Protection
+# Override on macOS 27.3+) but stored as its own service.
+tccutil reset PostEvent "$BUNDLE_ID" || echo "Warning: Failed to reset PostEvent permissions."
 tccutil reset AppleEvents "$BUNDLE_ID" || echo "Warning: Failed to reset Automation permissions."
 tccutil reset LocalNetwork "$BUNDLE_ID" || echo "Warning: Failed to reset Local Network permissions."
 

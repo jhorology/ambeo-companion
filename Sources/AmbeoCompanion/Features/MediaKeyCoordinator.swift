@@ -34,6 +34,8 @@ extension KeyboardShortcuts.Name {
   let hookedKeys: [SystemEvent.MediaKey]
   let volumeShortcuts: VolumeShortcutNames
   private var monitoringSystemEventTask: Task<Void, Never>?
+  /// Lets a tap result from a monitor that has since been replaced be ignored.
+  private var monitorGeneration = 0
   private var volumeShortcutTasks: [Task<Void, Never>] = []
 
   init(
@@ -71,26 +73,38 @@ extension KeyboardShortcuts.Name {
     mediaKeysGranted: Bool,
     audioDeviceUid: String,
     onMediaKey: @escaping @MainActor (SystemEvent.MediaKey) async -> Void,
+    onTapInstalled: @escaping @MainActor (Bool) -> Void = { _ in },
     onStreamEnded: @escaping @MainActor () async -> Void
   ) {
     stopMonitoring()
     guard !isShuttingDown, mediaKeyEnabled, mediaKeysGranted else { return }
 
     let hookedKeys = self.hookedKeys
+    let generation = monitorGeneration
+    let reportTapInstalled: @Sendable (Bool) -> Void = { [weak self] installed in
+      Task { @MainActor [weak self] in
+        guard let self, self.monitorGeneration == generation else { return }
+        if !installed { Logger.lifecycle.warning("macOS refused the media key event tap.") }
+        onTapInstalled(installed)
+      }
+    }
     monitoringSystemEventTask = Task {
-      let stream = SystemEventMonitor.events(shouldIntercept: { ev in
-        guard !audioDeviceUid.isEmpty,
-          let device = AudioDeviceMonitor.shared.audioDevice(withUid: audioDeviceUid)
-        else { return false }
-        return Self.shouldIntercept(
-          event: ev,
-          hookedKeys: hookedKeys,
-          targetDeviceUid: audioDeviceUid,
-          targetDeviceExists: true,
-          defaultDeviceUid: AudioDeviceMonitor.shared.currentDefaultDevice?.uid,
-          isTargetHogged: AudioDeviceMonitor.shared.checkHogged(for: device.id)
-        )
-      })
+      let stream = SystemEventMonitor.events(
+        onTapInstalled: reportTapInstalled,
+        shouldIntercept: { ev in
+          guard !audioDeviceUid.isEmpty,
+            let device = AudioDeviceMonitor.shared.audioDevice(withUid: audioDeviceUid)
+          else { return false }
+          return Self.shouldIntercept(
+            event: ev,
+            hookedKeys: hookedKeys,
+            targetDeviceUid: audioDeviceUid,
+            targetDeviceExists: true,
+            defaultDeviceUid: AudioDeviceMonitor.shared.currentDefaultDevice?.uid,
+            isTargetHogged: AudioDeviceMonitor.shared.checkHogged(for: device.id)
+          )
+        }
+      )
 
       for await event in stream {
         guard case .media(let key) = event.type else { continue }
@@ -106,6 +120,7 @@ extension KeyboardShortcuts.Name {
   }
 
   func stopMonitoring() {
+    monitorGeneration &+= 1
     monitoringSystemEventTask?.cancel()
     monitoringSystemEventTask = nil
   }

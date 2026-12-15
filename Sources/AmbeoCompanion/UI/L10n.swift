@@ -133,8 +133,13 @@ enum L10n {
   enum Permissions {
     static var title: String { tr("permissions.title") }
     static var intro: String { tr("permissions.intro") }
+    /// From macOS 27.3 the + button offers "Choose Apps" or "Override System Protections", and
+    /// only the latter lets the media key tap work.
     static func systemSettingsHint(bundlePath: String) -> String {
-      tr("permissions.systemSettingsHint", bundlePath)
+      if #available(macOS 27.3, *) {
+        return tr("permissions.systemSettingsHint.override", bundlePath)
+      }
+      return tr("permissions.systemSettingsHint", bundlePath)
     }
     static var relaunchHint: String { tr("permissions.relaunchHint") }
     static var checkAgain: String { tr("permissions.checkAgain") }
@@ -148,6 +153,10 @@ enum L10n {
 
     static var accessibilityTitle: String { tr("permissions.accessibility.title") }
     static var deviceControlTitle: String { tr("permissions.deviceControl.title") }
+    static var systemControlTitle: String { tr("permissions.systemControl.title") }
+    static var systemControlLimited: String { tr("permissions.systemControl.limited") }
+    static var systemControlNeedsOverride: String { tr("permissions.systemControl.needsOverride") }
+    static var mediaKeyTapFailed: String { tr("permissions.mediaKeyTap.failed") }
     static var accessibilityExplanation: String { tr("permissions.accessibility.explanation") }
     static var musicAutomationTitle: String { tr("permissions.musicAutomation.title") }
     static var musicAutomationExplanation: String { tr("permissions.musicAutomation.explanation") }

@@ -85,7 +85,7 @@ import Observation
   }
 
   var needsPermissionOnboarding: Bool {
-    let mediaKeysNeeded = settings.mediaKeyEnabled && !mediaKeyPermissions.mediaKeysGranted
+    let mediaKeysNeeded = settings.mediaKeyEnabled && mediaKeyPermissions.mediaKeysNeedAttention
     let musicAutomationNeeded =
       settings.stealthRewindEnabled
       && (mediaKeyPermissions.musicAutomation == .notDetermined
@@ -332,13 +332,21 @@ import Observation
 
   // MARK: - Permissions & Media Keys Wiring
 
-  func refreshMediaKeyPermissions() async {
+  /// `retryFailedTap` restarts a refused media key tap even when nothing visible changed, since
+  /// turning the switch off and on between two checks leaves the same state. The monitor's own
+  /// end-of-stream callback passes `false` so a refused tap is not retried in a loop.
+  func refreshMediaKeyPermissions(retryFailedTap: Bool = true) async {
     let musicPlayer = musicPlayer
-    let current = await Task.detached { MediaKeyPermissions.current(musicPlayer: musicPlayer) }
+    var current = await Task.detached { MediaKeyPermissions.current(musicPlayer: musicPlayer) }
       .value
-    guard !Task.isCancelled, !isShuttingDown, current != mediaKeyPermissions else { return }
+    guard !Task.isCancelled, !isShuttingDown else { return }
+    let accessChanged = current.systemControl != mediaKeyPermissions.systemControl
+    let retry =
+      retryFailedTap && mediaKeyPermissions.mediaKeyTap == .failed && settings.mediaKeyEnabled
+    current.mediaKeyTap = mediaKeyPermissions.mediaKeyTap
+    guard current != mediaKeyPermissions || retry else { return }
     mediaKeyPermissions = current
-    restartSystemEventMonitorIfNeeded()
+    if accessChanged || retry { restartSystemEventMonitorIfNeeded() }
     if current.musicAutomation == .granted {
       self.musicPlayer.refreshPlaybackStateInBackground()
     } else if current.musicAutomation == .denied {
@@ -373,19 +381,24 @@ import Observation
 
   private func restartSystemEventMonitorIfNeeded() {
     mediaKeys.stopMonitoring()
+    mediaKeyPermissions.mediaKeyTap = .unknown
     if settings.mediaKeyEnabled { startMonitoringSystemEvent() }
   }
 
   func startMonitoringSystemEvent() {
+    mediaKeyPermissions.mediaKeyTap = .unknown
     mediaKeys.startMonitoring(
       isShuttingDown: isShuttingDown,
       mediaKeyEnabled: settings.mediaKeyEnabled,
       mediaKeysGranted: mediaKeyPermissions.mediaKeysGranted,
       audioDeviceUid: settings.audioDeviceUid,
       onMediaKey: { [weak self] key in await self?.handleMediaKey(key) },
+      onTapInstalled: { [weak self] installed in
+        self?.mediaKeyPermissions.mediaKeyTap = installed ? .installed : .failed
+      },
       onStreamEnded: { [weak self] in
         guard let self, !self.isShuttingDown else { return }
-        await self.refreshMediaKeyPermissions()
+        await self.refreshMediaKeyPermissions(retryFailedTap: false)
       }
     )
   }

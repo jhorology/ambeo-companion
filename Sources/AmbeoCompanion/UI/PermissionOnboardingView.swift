@@ -74,8 +74,12 @@ struct PermissionSettingsView: View {
             Label(
               appModel.mediaKeyPermissions.statusLabel(for: permission),
               systemImage: appModel.mediaKeyPermissions.statusSymbol(for: permission)
-            ).font(.caption).foregroundStyle(granted ? Color.green : Color.secondary)
-              .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+            ).font(.caption).foregroundStyle(
+              granted
+                ? Color.green
+                : appModel.mediaKeyPermissions.isWarning(permission)
+                  ? Color.orange : Color.secondary
+            ).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
           }
           HStack(alignment: .center, spacing: 16) {
             Text(permission.explanation).font(.caption).foregroundStyle(.secondary).fixedSize(

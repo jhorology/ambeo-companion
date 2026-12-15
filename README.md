@@ -105,7 +105,7 @@ The following script handles building, signing, copying to `/Applications/AmbeoC
 Scripts/install.sh
 ```
 
-Capturing media keys requires **Device Control and Data Access** (called **Accessibility** before macOS 27; active event tap to intercept and consume events). In addition, **Stealth Rewind** requires **Automation (`Music.app`)** permission. The script resets TCC registrations and launches the app. Its Permissions window shows each permission status and opens the corresponding System Settings pane. Enable the switches manually; the app checks for changes and activates each feature once its required permissions are allowed. You can set up later and reopen the Permissions window from the menu bar.
+Capturing media keys requires **System & App Protection Override** with **Override System Protections** (macOS 27.3+; **Choose Apps** is not enough), **Device Control and Data Access** (macOS 27.0–27.2), or **Accessibility** (earlier macOS), because an active event tap intercepts and consumes the events. In addition, **Stealth Rewind** requires **Automation (`Music.app`)** permission. The script resets TCC registrations and launches the app. Its Permissions window shows each permission status and opens the corresponding System Settings pane. Enable the switches manually; the app checks for changes and activates each feature once its required permissions are allowed. You can set up later and reopen the Permissions window from the menu bar.
 
 ---
 
@@ -113,11 +113,11 @@ Capturing media keys requires **Device Control and Data Access** (called **Acces
 
 Volume keys from Magic Keyboards or Macs are captured via `CGEventTap`, consumed, and forwarded to the AMBEO Soundbar. In addition, **Stealth Rewind** controls `Music.app` via AppleEvents:
 
-- **System Settings > Privacy & Security > Device Control and Data Access** (macOS 27+) or **Accessibility** (earlier macOS)
+- **System Settings > Privacy & Security > System & App Protection Override** (macOS 27.3+), **Device Control and Data Access** (macOS 27.0–27.2) or **Accessibility** (earlier macOS)
 - **System Settings > Privacy & Security > Automation > Ambeo Companion > Music** (required when Stealth Rewind is enabled)
 - **System Settings > Privacy & Security > Local Network** (macOS 15+; required for mDNS device discovery)
 
-If `AmbeoCompanion.app` is not listed under Device Control and Data Access / Accessibility, click `+` to add `/Applications/AmbeoCompanion.app` and toggle the switch on. For Automation, click **Allow Access** in the app's Permissions window to trigger the macOS consent prompt.
+If `AmbeoCompanion.app` is not listed, click `+` to add `/Applications/AmbeoCompanion.app` and toggle the switch on. On macOS 27.3+, choose **Override System Protections** when asked and confirm each warning; with **Choose Apps** the Permissions window reports that the media keys cannot be captured. For Automation, click **Allow Access** in the app's Permissions window to trigger the macOS consent prompt.
 
 Local Network access has no public API, so the app's Permissions window can only infer it: it reports **Allowed** once mDNS discovery returns a soundbar, and **No soundbar found - check Local Network** when the result stays empty.
 

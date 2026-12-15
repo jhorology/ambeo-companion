@@ -123,7 +123,11 @@ public struct SystemEventMonitor {
     }
   }
 
+  /// `onTapInstalled` reports once whether the event tap could be created. `false` means macOS
+  /// refused it even though control access looked granted: a "Choose Apps" grant on macOS 27.3
+  /// or later, or a stale grant left behind by a rebuilt binary.
   public static func events(
+    onTapInstalled: @escaping @Sendable (Bool) -> Void = { _ in },
     shouldIntercept: @escaping @Sendable (SystemEvent) -> Bool
   ) -> AsyncStream<SystemEvent> {
     AsyncStream { continuation in
@@ -158,6 +162,8 @@ public struct SystemEventMonitor {
       // destruction. A TCC/WindowServer stall must not block the UI actor.
       let thread = Thread {
         defer { continuation.finish() }
+        // True for a macOS 27.3 "Choose Apps" grant as well. That case is still tried: if macOS
+        // accepts the tap, the keys work anyway, and `onTapInstalled` reports it if not.
         guard !context.isStopped, AXIsProcessTrusted() else { return }
         let bridge = Unmanaged.passRetained(context).toOpaque()
         defer { Unmanaged<Context>.fromOpaque(bridge).release() }
@@ -170,7 +176,11 @@ public struct SystemEventMonitor {
             callback: callback,
             userInfo: bridge
           )
-        else { return }
+        else {
+          onTapInstalled(false)
+          return
+        }
+        onTapInstalled(true)
         defer {
           CGEvent.tapEnable(tap: eventTap, enable: false)
           CFMachPortInvalidate(eventTap)

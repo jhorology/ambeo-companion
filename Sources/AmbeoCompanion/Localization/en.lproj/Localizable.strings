@@ -114,6 +114,7 @@
 "permissions.title" = "Set Up Permissions";
 "permissions.intro" = "Allow these permissions to control your AMBEO volume with media keys, enable Stealth Rewind with Apple Music, and let the app find the soundbar on your network.";
 "permissions.systemSettingsHint" = "In System Settings > Privacy & Security, enable Ambeo Companion. If it is missing, use + to add this app from %@.";
+"permissions.systemSettingsHint.override" = "In System Settings > Privacy & Security > System & App Protection Override, click +, choose Ambeo Companion (from %@ if it is not under Recently Requested), then choose Override System Protections and confirm each warning. Choose Apps is not enough: volume keys go to macOS rather than to an app, so capturing them needs access to the whole Mac.";
 "permissions.relaunchHint" = "If macOS asks you to quit and reopen the app, do so. After rebuilding, an enabled switch may need to be turned off and on again.";
 "permissions.checkAgain" = "Check Again";
 "permissions.continue" = "Continue";
@@ -126,6 +127,10 @@
 
 "permissions.accessibility.title" = "Accessibility";
 "permissions.deviceControl.title" = "Device Control and Data Access";
+"permissions.systemControl.title" = "System & App Protection Override";
+"permissions.systemControl.limited" = "Selected Apps Only";
+"permissions.systemControl.needsOverride" = "Needs Override System Protections";
+"permissions.mediaKeyTap.failed" = "Not Working - Turn the Switch Off and On";
 "permissions.accessibility.explanation" = "Lets Ambeo Companion intercept volume and mute keys and prevent macOS from handling them twice.";
 "permissions.musicAutomation.title" = "Automation (Music.app)";
 "permissions.musicAutomation.explanation" = "Lets Ambeo Companion detect Apple Music playback and rewind tracks to 0:00 after an audio format switch (Stealth Rewind).";

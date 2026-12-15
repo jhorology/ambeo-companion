@@ -2,7 +2,9 @@ import AmbeoCore
 import AppKit
 @preconcurrency import ApplicationServices
 
-/// UI names change in macOS 27; the underlying Accessibility API and pane anchor do not.
+/// UI names change in macOS 27 and 27.3; the underlying Accessibility API and the
+/// `Privacy_Accessibility` pane anchor do not. On 27.3 that anchor opens "System & App Protection
+/// Override"; the new assistive-only "Accessibility" list is `Privacy_AccessibilityApps`.
 enum MediaKeyPermission: CaseIterable, Identifiable {
   case accessibility
   case musicAutomation
@@ -12,6 +14,7 @@ enum MediaKeyPermission: CaseIterable, Identifiable {
   var title: String {
     switch self {
     case .accessibility:
+      if #available(macOS 27.3, *) { return L10n.Permissions.systemControlTitle }
       if #available(macOS 27, *) { return L10n.Permissions.deviceControlTitle }
       return L10n.Permissions.accessibilityTitle
     case .musicAutomation: return L10n.Permissions.musicAutomationTitle
@@ -27,7 +30,7 @@ enum MediaKeyPermission: CaseIterable, Identifiable {
 
   var isGranted: Bool {
     switch self {
-    case .accessibility: return AXIsProcessTrusted()
+    case .accessibility: return SystemControlAccess.current() != .none
     case .musicAutomation:
       return MusicPlayerController.shared.permissionStatus(askUserIfNeeded: false).isGranted
     }
@@ -36,7 +39,11 @@ enum MediaKeyPermission: CaseIterable, Identifiable {
   @MainActor func requestAndOpenSettings(onComplete: (@MainActor @Sendable () async -> Void)? = nil)
   {
     switch self {
-    case .accessibility: Self.openPrivacyPane(anchor: "Privacy_Accessibility")
+    case .accessibility:
+      // macOS 27.3 can ask for control of all apps directly. Whether the prompt appears is up to
+      // macOS, so System Settings is opened as well.
+      if SystemControlAccess.supportsPerAppAccess { SystemControlAccess.requestFullAccess() }
+      Self.openPrivacyPane(anchor: "Privacy_Accessibility")
 
     case .musicAutomation:
       Task { @MainActor in
@@ -67,17 +74,39 @@ enum MediaKeyPermission: CaseIterable, Identifiable {
   }
 }
 
+/// Whether the media key event tap could be installed, as reported by `SystemEventMonitor`.
+enum MediaKeyTapState: Equatable {
+  /// Not tried since the last access change, or media keys are turned off.
+  case unknown
+  case installed
+  /// macOS refused the tap although control access looked granted.
+  case failed
+}
+
 struct MediaKeyPermissions: Equatable {
-  var accessibility: Bool
+  var systemControl: SystemControlAccess
   var musicAutomation: MusicAutomationPermissionStatus
+  /// Owned by `AppModel`; `current()` always reports `.unknown`.
+  var mediaKeyTap: MediaKeyTapState = .unknown
 
-  var mediaKeysGranted: Bool { accessibility }
+  /// Whether the event tap is worth trying. A macOS 27.3 "Choose Apps" grant is tried too:
+  /// if macOS accepts the tap, the keys work.
+  var mediaKeysGranted: Bool { systemControl != .none }
 
-  var allGranted: Bool { accessibility && musicAutomation == .granted }
+  /// Media keys cannot work until the user changes something in System Settings.
+  var mediaKeysNeedAttention: Bool { systemControl == .none || mediaKeyTap == .failed }
+
+  private var mediaKeysWorking: Bool {
+    switch systemControl {
+    case .none: return false
+    case .full: return mediaKeyTap != .failed
+    case .limited: return mediaKeyTap == .installed
+    }
+  }
 
   func isGranted(_ permission: MediaKeyPermission) -> Bool {
     switch permission {
-    case .accessibility: return accessibility
+    case .accessibility: return mediaKeysWorking
     case .musicAutomation: return musicAutomation == .granted
     }
   }
@@ -85,7 +114,13 @@ struct MediaKeyPermissions: Equatable {
   func statusLabel(for permission: MediaKeyPermission) -> String {
     switch permission {
     case .accessibility:
-      return isGranted(permission) ? L10n.Permissions.allowed : L10n.Permissions.permissionNeeded
+      switch (systemControl, mediaKeyTap) {
+      case (.none, _): return L10n.Permissions.permissionNeeded
+      case (.limited, .failed): return L10n.Permissions.systemControlNeedsOverride
+      case (.limited, .unknown): return L10n.Permissions.systemControlLimited
+      case (.full, .failed): return L10n.Permissions.mediaKeyTapFailed
+      case (.limited, .installed), (.full, _): return L10n.Permissions.allowed
+      }
     case .musicAutomation:
       switch musicAutomation {
       case .granted: return L10n.Permissions.allowed
@@ -98,7 +133,8 @@ struct MediaKeyPermissions: Equatable {
   func statusSymbol(for permission: MediaKeyPermission) -> String {
     switch permission {
     case .accessibility:
-      return isGranted(permission) ? "checkmark.circle.fill" : "exclamationmark.circle"
+      if isGranted(permission) { return "checkmark.circle.fill" }
+      return mediaKeyTap == .failed ? "exclamationmark.triangle.fill" : "exclamationmark.circle"
     case .musicAutomation:
       switch musicAutomation {
       case .granted: return "checkmark.circle.fill"
@@ -106,6 +142,11 @@ struct MediaKeyPermissions: Equatable {
       case .notDetermined, .denied: return "exclamationmark.circle"
       }
     }
+  }
+
+  /// Granted but not working: shown in orange rather than the neutral "needed" color.
+  func isWarning(_ permission: MediaKeyPermission) -> Bool {
+    permission == .accessibility && systemControl != .none && !mediaKeysWorking
   }
 
   func actionTitle(for permission: MediaKeyPermission) -> String {
@@ -123,7 +164,7 @@ struct MediaKeyPermissions: Equatable {
     musicPlayer: any MusicPlayerControlling = MusicPlayerController.shared
   ) -> Self {
     Self(
-      accessibility: MediaKeyPermission.accessibility.isGranted,
+      systemControl: SystemControlAccess.current(),
       musicAutomation: musicPlayer.permissionStatus(askUserIfNeeded: false)
     )
   }
