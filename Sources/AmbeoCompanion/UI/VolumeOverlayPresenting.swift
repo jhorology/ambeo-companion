@@ -46,8 +46,6 @@ extension VolumeOverlayPresenting {
       state.isNightMode = s.isNightMode
       state.isVoiceEnhancement = s.isVoiceEnhancement
       state.isEcoMode = s.isEcoMode
-      state.maxIdleTime = s.maxIdleTime
-      state.powerTarget = s.powerTarget
       state.audioPreset = s.preset
       state.isAtmos = isAtmosActive
       state.ledOverlay = ledOverlay

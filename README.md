@@ -4,7 +4,7 @@
 
 A macOS menu bar application designed for seamless control and integration with the Sennheiser AMBEO Soundbar Mini (Plus and Max are unverified).
 
-It resolves volume adjustment limitations in macOS eARC / HDMI passthrough setups, providing keyboard media key integration, automatic Dolby Atmos volume compensation, auto-standby (Eco Standby) control and force wake-up during idle silence, on-screen display (OSD), and global shortcut support.
+It resolves volume adjustment limitations in macOS eARC / HDMI passthrough setups, providing keyboard media key integration, automatic Dolby Atmos volume compensation, force wake-up from Eco Standby, on-screen display (OSD), and global shortcut support.
 
 ---
 
@@ -15,7 +15,7 @@ It resolves volume adjustment limitations in macOS eARC / HDMI passthrough setup
 - **macOS-Native HUD / OSD (On-Screen Display)**:
   - Displays a clean HUD resembling the native macOS volume indicator whenever volume or sound modes are changed.
   - Detects external adjustments made via the physical remote, hardware buttons, or Web UI in real time using long polling, immediately reflecting them on the OSD.
-  - Graphically displays front-LED-style AMBEO logo, Night Mode (purple LED matching the physical unit), Voice Enhancement, Eco Mode, Auto Standby, and power status.
+  - Graphically displays front-LED-style AMBEO logo, Night Mode (purple LED matching the physical unit), Voice Enhancement, and Eco Mode.
   - Smoothly tracks the active screen in multi-monitor setups with fluid fade animations.
 - **Atmos Boost (Automatic Dolby Atmos Volume Compensation)**:
   - Automatically boosts playback volume by a configurable amount (0–40%) during Dolby Atmos playback, eliminating noticeable volume drops when switching between Dolby Atmos (Spatial Audio) and stereo PCM tracks in mixed playlists.
@@ -25,10 +25,6 @@ It resolves volume adjustment limitations in macOS eARC / HDMI passthrough setup
   - When a format change is detected while `Music.app` is playing, the app immediately mutes the AMBEO Soundbar, waits for the soundbar decoder to lock onto the new input format, rewinds `Music.app` to `0:00` via Automation, waits a configurable delay (`Stealth Rewind Delay`, default 250 ms) for pre-seek audio buffers to drain, and then unmutes (the 5-second safety timeout is armed when the transition starts, so it also covers a slow mute request; mute and unmute requests are capped at 2 s each, and the soundbar is never left muted).
 - **Fallback Audio Format Control**:
   - Automatically falls back to a designated format (e.g., 48 kHz 2ch) when Dolby Atmos is not playing, preventing macOS from defaulting to 192 kHz and causing unnecessary processing overhead or latency.
-- **Auto Standby Control & Automatic Sync (Fixes Idle Sleep Issues)**:
-  - Allows direct configuration of the auto-standby timeout (Off / 5 min / 10 min / 15 min / 30 min) from the settings window, an option hidden in the official Smart Control app and Web UI due to regulations (such as EU ErP directives).
-  - Fundamentally solves the PC issue where the soundbar enters Eco Standby after a period of silence and stops outputting audio over HDMI/eARC, by setting it to "Off (Never)".
-  - Persisted in the app settings; even if the soundbar's standby timeout is reset after powering off or a firmware update, the app automatically enforces and synchronizes your desired setting on launch and reconnection.
 - **Wake Up Soundbar (One-Click & One-Key Force Wake)**:
   - Instantly wakes the soundbar and restores HDMI TV audio with a single action—via the menu bar "Wake Up Soundbar" item or an assigned global shortcut—even if the soundbar has entered Eco Standby and severed the HDMI/eARC audio link.
   - Eliminates the need for manual workarounds such as toggling between AirPlay and HDMI.

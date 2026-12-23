@@ -200,22 +200,6 @@ import Logging
     }
   }
 
-  static func syncAutoStandby(_ target: Int, client: AmbeoClient) async -> Bool {
-    do {
-      try await client.set(
-        AmbeoEndpoint.System.MaxIdleTime(),
-        valueJSON: "{\"type\":\"i32_\",\"i32_\":\(target)}"
-      )
-      Logger.lifecycle.info("Synced Auto Standby to soundbar: \(target) seconds")
-      return true
-    } catch {
-      Logger.lifecycle.error(
-        "Failed to sync Auto Standby to soundbar: \(error.localizedDescription)"
-      )
-      return false
-    }
-  }
-
   static func wakeUp(client: AmbeoClient) async -> Bool {
     do {
       try await client.activate(path: "ui:/inputs/hdmiTv")

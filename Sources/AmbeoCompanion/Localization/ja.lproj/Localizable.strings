@@ -55,10 +55,6 @@
 "settings.stealthRewindDelay.subtitle" = "0:00に巻き戻してからミュートを解除するまでの待機時間。曲の再開前に音が漏れる場合は長く、曲の冒頭が欠ける場合は短くしてください。";
 "settings.atmosBoost.title" = "Atmosブースト";
 "settings.atmosBoost.subtitle" = "Dolby Atmosとステレオの再生が切り替わるときに自動で適用する音量オフセット。";
-"settings.autoStandby.title" = "自動スタンバイ";
-"settings.autoStandby.subtitle" = "オーディオ再生がない状態が続いてから、サウンドバーがエコスタンバイモードに入るまでの時間。";
-"settings.autoStandby.off" = "オフ（しない）";
-"settings.autoStandby.minutes" = "%d分";
 "settings.language.title" = "言語";
 "settings.language.subtitle" = "このアプリで使う言語をmacOSの設定から変更します。ショートカットの入力欄とシステムのアクセス許可ダイアログは、アプリの再起動後に切り替わります。";
 "settings.language.system" = "システムのデフォルト";
@@ -144,10 +140,6 @@
 "overlay.night" = "ナイト";
 "overlay.voice" = "ボイス";
 "overlay.eco" = "エコ";
-"overlay.powerOn" = "オン";
-"overlay.powerStandby" = "待機";
-"overlay.noStandby" = "待機なし";
-"overlay.standbyMinutes" = "%d分";
 "overlay.off" = "オフ";
 "overlay.muted" = "消音";
 "overlay.allLeds" = "全LED";

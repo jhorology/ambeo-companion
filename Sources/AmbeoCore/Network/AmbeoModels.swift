@@ -99,13 +99,6 @@ public struct AmbeoUpdateEvent<E: AmbeoEndpointProtocol> {
   public let newValue: E.Payload
 }
 
-public struct AmbeoPowerTarget: Decodable, Sendable {
-  public let target: String
-  public let reason: String?
-  public let nextTarget: String?
-  public let nextReason: String?
-}
-
 public struct AmbeoPlayLogicData: Decodable, Sendable { public let state: String }
 
 public struct AmbeoAudioFormat: Decodable, Sendable, Equatable {
@@ -135,8 +128,6 @@ public struct AmbeoState: Equatable, Sendable {
   public var isNightMode: Bool = false
   public var isVoiceEnhancement: Bool = false
   public var isEcoMode: Bool = false
-  public var maxIdleTime: Int = 900
-  public var powerTarget: String = "online"
   public var audioFormat: AmbeoAudioFormat? = nil
   public var ledBarBrightness: Int = 100
   public var codecLedBrightness: Int = 100
@@ -153,8 +144,6 @@ public struct AmbeoState: Equatable, Sendable {
     isNightMode: Bool = false,
     isVoiceEnhancement: Bool = false,
     isEcoMode: Bool = false,
-    maxIdleTime: Int = 900,
-    powerTarget: String = "online",
     audioFormat: AmbeoAudioFormat? = nil,
     ledBarBrightness: Int = 100,
     codecLedBrightness: Int = 100,
@@ -170,8 +159,6 @@ public struct AmbeoState: Equatable, Sendable {
     self.isNightMode = isNightMode
     self.isVoiceEnhancement = isVoiceEnhancement
     self.isEcoMode = isEcoMode
-    self.maxIdleTime = maxIdleTime
-    self.powerTarget = powerTarget
     self.audioFormat = audioFormat
     self.ledBarBrightness = ledBarBrightness
     self.codecLedBrightness = codecLedBrightness

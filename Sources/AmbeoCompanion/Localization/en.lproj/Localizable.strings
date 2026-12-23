@@ -55,10 +55,6 @@
 "settings.stealthRewindDelay.subtitle" = "Wait time before unmuting after rewinding to 0:00. Increase if a brief sound leaks before the track restarts; decrease if the beginning of the track is clipped.";
 "settings.atmosBoost.title" = "Atmos Boost";
 "settings.atmosBoost.subtitle" = "Volume offset automatically applied when switching between Dolby Atmos and stereo playback.";
-"settings.autoStandby.title" = "Auto Standby";
-"settings.autoStandby.subtitle" = "Time with no audio playback before the soundbar enters eco standby mode.";
-"settings.autoStandby.off" = "Off (Never)";
-"settings.autoStandby.minutes" = "%d minutes";
 "settings.language.title" = "Language";
 "settings.language.subtitle" = "Overrides the macOS language for this app. Shortcut recorders and system permission prompts switch after relaunching.";
 "settings.language.system" = "System Default";
@@ -144,10 +140,6 @@
 "overlay.night" = "Night";
 "overlay.voice" = "Voice";
 "overlay.eco" = "Eco";
-"overlay.powerOn" = "On";
-"overlay.powerStandby" = "Stby";
-"overlay.noStandby" = "NoStby";
-"overlay.standbyMinutes" = "%dm";
 "overlay.off" = "Off";
 "overlay.muted" = "Muted";
 "overlay.allLeds" = "ALL LEDS";

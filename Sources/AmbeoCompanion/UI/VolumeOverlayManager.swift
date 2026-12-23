@@ -11,8 +11,6 @@ import SwiftUI
   var isNightMode: Bool = false
   var isVoiceEnhancement: Bool = false
   var isEcoMode: Bool = false
-  var maxIdleTime: Int = 900  // seconds (0=off, 300=5m, 600=10m, 900=15m, 1800=30m)
-  var powerTarget: String = "online"  // "online", "networkStandby", "standby"
   var audioPreset: String? = nil  // "adaptive", "music", "movie", etc.
   var isAtmos: Bool = false
   var ledOverlay: LedOverlayInfo? = nil
@@ -111,7 +109,7 @@ import SwiftUI
   }
 
   /// Corner radius shared by the Liquid Glass platter and the pre-Tahoe fallback card.
-  static let cornerRadius: CGFloat = 26
+  static let cornerRadius: CGFloat = 22
 
   private var hostingView: OverlayHostingView?
 
@@ -327,7 +325,7 @@ struct VolumeOverlayView: View {
   }
 
   var body: some View {
-    VStack(spacing: 12) {
+    VStack(spacing: 8) {
       // 1. AMBEO LED Brand Logo Header
       ambeoLogoHeader
 
@@ -336,7 +334,7 @@ struct VolumeOverlayView: View {
         HStack(spacing: 12) {
           Image(systemName: iconName).font(.system(size: 20, weight: .light)).foregroundStyle(
             .primary
-          ).frame(width: 24, height: 24)
+          ).frame(width: 24, height: 20)
 
           volumeGaugeWithTicks
 
@@ -370,22 +368,8 @@ struct VolumeOverlayView: View {
           isActive: state.isEcoMode,
           activeColor: .green
         )
-
-        statusPill(
-          icon: "clock.badge.checkmark",
-          title: formatStandby(state.maxIdleTime),
-          isActive: state.maxIdleTime > 0,
-          activeColor: .white.opacity(0.85)
-        )
-
-        statusPill(
-          icon: "power",
-          title: state.powerTarget == "online" ? L10n.Overlay.powerOn : L10n.Overlay.powerStandby,
-          isActive: state.powerTarget == "online",
-          activeColor: .green
-        )
       }
-    }.padding(.vertical, 16).padding(.horizontal, 20).frame(width: 320).modifier(
+    }.padding(.vertical, 11).padding(.horizontal, 20).frame(width: 320).modifier(
       OverlayGlassBackground(cornerRadius: VolumeOverlayManager.cornerRadius)
     ).environment(\.colorScheme, .dark).animation(.smooth(duration: 0.25), value: state.isNightMode)
       .animation(.smooth(duration: 0.25), value: state.isAmbeoMode).animation(
@@ -504,7 +488,7 @@ struct VolumeOverlayView: View {
           y: 0
         ).shadow(color: activeLedColor.opacity(0.35), radius: 10, x: 0, y: 0)
       }
-    }.padding(.bottom, 2)
+    }
   }
 
   // Custom Dolby Double-D icon + ATMOS text
@@ -588,11 +572,6 @@ struct VolumeOverlayView: View {
     }.padding(.horizontal, 6).padding(.vertical, 4).foregroundStyle(
       isActive ? activeColor : Color.secondary.opacity(0.6)
     ).modifier(StatusPillBackground())
-  }
-
-  private func formatStandby(_ seconds: Int) -> String {
-    if seconds == 0 { return L10n.Overlay.noStandby }
-    return L10n.Overlay.standbyMinutes(seconds / 60)
   }
 
   private var iconName: String {

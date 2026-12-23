@@ -68,11 +68,6 @@ import Observation
         Localization.shared.apply(settings.language)
         settingsStore.applyAppleLanguages(settings.language)
       }
-      if settings.autoStandbySeconds != oldValue.autoStandbySeconds,
-        settings.autoStandbySeconds != maxIdleTime
-      {
-        Task { [weak self] in await self?.syncAutoStandbyToSoundbar() }
-      }
     }
   }
 
@@ -118,7 +113,6 @@ import Observation
   }
 
   var soundbarState: AmbeoState? { session.soundbarState }
-  var maxIdleTime: Int { session.maxIdleTime }
 
   var isAtmosActive: Bool { atmosBoost.isAtmosActive }
 
@@ -250,7 +244,7 @@ import Observation
       onClientAssigned: { [weak self] connectedUid in
         self?.atmosBoost.assignConnectedDevice(uid: connectedUid)
       },
-      onInitialSyncCompleted: { [weak self] client, initialState in
+      onInitialSyncCompleted: { [weak self] client, _ in
         guard let self else { return }
         let generation = self.session.clientGeneration
         await self.stealthRewindCoordinator?.retryPendingUnmute(reason: "client connected")
@@ -258,15 +252,6 @@ import Observation
           return
         }
 
-        let initialMaxIdleTime = initialState.maxIdleTime
-        if initialMaxIdleTime != self.settings.autoStandbySeconds {
-          Logger.lifecycle.info(
-            "Auto Standby mismatch detected (soundbar: \(initialMaxIdleTime)s, app setting: \(self.settings.autoStandbySeconds)s). Enforcing app setting."
-          )
-          await self.syncAutoStandbyToSoundbar()
-        } else {
-          self.session.maxIdleTime = initialMaxIdleTime
-        }
         // Re-evaluate the last CoreAudio state so a boost preserved across reconnect is reverted
         // if Atmos ended while the soundbar was unreachable.
         self.atmosBoost.evaluateAtmosState()
@@ -449,17 +434,6 @@ import Observation
         self.stealthRewindCoordinator?.handleSoundbarFormatChange(fmt)
       }
 
-      if path == AmbeoEndpoint.System.MaxIdleTime().path {
-        let externalTime = await client.state.maxIdleTime
-        self.session.maxIdleTime = externalTime
-        if isExternal, self.settings.autoStandbySeconds != externalTime {
-          Logger.lifecycle.info(
-            "External Auto Standby change detected: syncing app setting to \(externalTime)s"
-          )
-          self.settings.autoStandbySeconds = externalTime
-        }
-      }
-
       if isExternal {
         let currentPreset = await client.state.preset
         if path == AmbeoEndpoint.Player.Mute().path,
@@ -605,14 +579,6 @@ import Observation
       await SoundbarCommandController.toggleVoiceEnhancement(client: client)
     else { return }
     await session.refreshSoundbarState(from: client)
-    await syncAndShowOverlay()
-  }
-
-  func syncAutoStandbyToSoundbar() async {
-    guard let client = ambeoClient else { return }
-    let target = settings.autoStandbySeconds
-    guard await SoundbarCommandController.syncAutoStandby(target, client: client) else { return }
-    session.maxIdleTime = target
     await syncAndShowOverlay()
   }
 

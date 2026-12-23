@@ -166,18 +166,6 @@ struct SettingsView: View {
           }
         }
 
-        LabeledDescription(
-          title: L10n.Settings.autoStandbyTitle,
-          subtitle: L10n.Settings.autoStandbySubtitle
-        ) {
-          Picker("", selection: $model.settings.autoStandbySeconds) {
-            Text(L10n.Settings.autoStandbyOff).tag(0)
-            ForEach([5, 10, 15, 30], id: \.self) { minutes in
-              Text(L10n.Settings.autoStandbyMinutes(minutes)).tag(minutes * 60)
-            }
-          }.labelsHidden().disabled(appModel.ambeoClient == nil)
-        }
-
       } header: {
         Text(L10n.Settings.preferencesHeader)
       }

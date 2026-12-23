@@ -70,15 +70,9 @@ enum L10n {
     static var stealthRewindDelaySubtitle: String { tr("settings.stealthRewindDelay.subtitle") }
     static var atmosBoostTitle: String { tr("settings.atmosBoost.title") }
     static var atmosBoostSubtitle: String { tr("settings.atmosBoost.subtitle") }
-    static var autoStandbyTitle: String { tr("settings.autoStandby.title") }
-    static var autoStandbySubtitle: String { tr("settings.autoStandby.subtitle") }
-    static var autoStandbyOff: String { tr("settings.autoStandby.off") }
     static var languageTitle: String { tr("settings.language.title") }
     static var languageSubtitle: String { tr("settings.language.subtitle") }
     static var languageSystem: String { tr("settings.language.system") }
-    static func autoStandbyMinutes(_ minutes: Int) -> String {
-      tr("settings.autoStandby.minutes", minutes)
-    }
 
     static var shortcutsHeader: String { tr("settings.shortcuts.header") }
     static var keyboardShortcutsTitle: String { tr("settings.keyboardShortcuts.title") }
@@ -171,10 +165,6 @@ enum L10n {
     static var night: String { tr("overlay.night") }
     static var voice: String { tr("overlay.voice") }
     static var eco: String { tr("overlay.eco") }
-    static var powerOn: String { tr("overlay.powerOn") }
-    static var powerStandby: String { tr("overlay.powerStandby") }
-    static var noStandby: String { tr("overlay.noStandby") }
-    static func standbyMinutes(_ minutes: Int) -> String { tr("overlay.standbyMinutes", minutes) }
     static var off: String { tr("overlay.off") }
     static var muted: String { tr("overlay.muted") }
     static var allLeds: String { tr("overlay.allLeds") }
