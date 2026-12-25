@@ -26,7 +26,16 @@ let fm = FileManager.default
 }
 
 print("🚀 [1/4] Building Binary...")
-let buildStatus = shell("swift", "build", "-c", "release", "--product", appName)
+let buildStatus = shell(
+  "swift",
+  "build",
+  "-c",
+  "release",
+  "--product",
+  appName,
+  "-Xlinker",
+  "-dead_strip"
+)
 if buildStatus != 0 {
   print("❌ Build failed with exit code \(buildStatus)")
   exit(buildStatus)
@@ -55,14 +64,25 @@ try? fm.removeItem(atPath: appBundle)
 safeCreateDir(at: execPath)
 safeCreateDir(at: resPath)
 
-print("📂 [3/4] Copying Files...")
+print("📂 [3/4] Copying & Stripping Files...")
 // executable file
-safeCopy(from: "\(buildDir)/\(appName)", to: "\(execPath)/\(appName)")
+let bundledExecutable = "\(execPath)/\(appName)"
+safeCopy(from: "\(buildDir)/\(appName)", to: bundledExecutable)
+// Save symbols outside the app bundle, then strip the bundled executable before signing.
+let dsymPath = "\(buildDir)/\(appName).dSYM"
+try? fm.removeItem(atPath: dsymPath)
+_ = shell("dsymutil", "\(buildDir)/\(appName)", "-o", dsymPath)
+let stripStatus = shell("strip", bundledExecutable)
+if stripStatus != 0 {
+  print("❌ strip failed with exit code \(stripStatus)")
+  exit(stripStatus)
+}
 // Info.plist
 safeCopy(from: infoPlistSrc, to: "\(appBundle)/Contents/Info.plist")
-// Resources (AppIcon.icns, etc.)
+// Resources (AppIcon.icns, etc.; skip the intermediate 1024px source PNG)
+let skippedResources: Set<String> = ["AppIcon_1024.png"]
 if let items = try? fm.contentsOfDirectory(atPath: srcResources) {
-  for item in items {
+  for item in items where !skippedResources.contains(item) {
     let dest = "\(resPath)/\(item)"
     try? fm.removeItem(atPath: dest)
     safeCopy(from: "\(srcResources)/\(item)", to: dest)

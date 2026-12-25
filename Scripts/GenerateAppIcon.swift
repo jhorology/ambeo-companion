@@ -342,7 +342,6 @@ if fm.fileExists(atPath: appResPath) {
   try? fm.removeItem(atPath: "\(appResPath)/AppIcon.icns")
   try? fm.removeItem(atPath: "\(appResPath)/AppIcon_1024.png")
   try? fm.copyItem(atPath: icnsPath, toPath: "\(appResPath)/AppIcon.icns")
-  try? fm.copyItem(atPath: outputPath, toPath: "\(appResPath)/AppIcon_1024.png")
   print("✅ Updated \(appResPath)")
 }
 
