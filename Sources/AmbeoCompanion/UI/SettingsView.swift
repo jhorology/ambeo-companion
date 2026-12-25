@@ -12,6 +12,9 @@ struct SettingsView: View {
   @State private var isUpdatingAutoStandby = false
   @State private var isPasswordPromptPresented = false
   @State private var passwordPromptError: String? = nil
+  @State private var isChangePasswordPresented = false
+  @State private var isChangingPassword = false
+  @State private var changePasswordError: String? = nil
 
   private var displayedAutoStandby: Int? { pendingAutoStandby ?? appModel.maxIdleTime }
 
@@ -61,6 +64,16 @@ struct SettingsView: View {
             }
             ForEach(appModel.networkDevices) { device in Text(device.name).tag(device.uuid) }
           }.labelsHidden()
+        }
+
+        LabeledDescription(
+          title: L10n.Settings.devicePasswordTitle,
+          subtitle: L10n.Settings.devicePasswordSubtitle
+        ) {
+          Button(L10n.Settings.devicePasswordChange) {
+            changePasswordError = nil
+            isChangePasswordPresented = true
+          }.disabled(appModel.ambeoClient == nil)
         }
       } header: {
         Text(L10n.Settings.networkDeviceHeader)
@@ -235,8 +248,23 @@ struct SettingsView: View {
       isUpdatingAutoStandby = false
       isPasswordPromptPresented = false
       passwordPromptError = nil
+      isChangePasswordPresented = false
+      isChangingPassword = false
+      changePasswordError = nil
     }.sheet(isPresented: $isShortcutsPresented) { ShortcutsSettingsView().environment(appModel) }
-      .sheet(
+      .sheet(isPresented: $isChangePasswordPresented, onDismiss: { changePasswordError = nil }) {
+        ChangeSoundbarPasswordSheet(
+          errorMessage: $changePasswordError,
+          isSubmitting: $isChangingPassword,
+          onCancel: {
+            changePasswordError = nil
+            isChangePasswordPresented = false
+          },
+          onSubmit: { oldPassword, newPassword in
+            submitPasswordChange(oldPassword: oldPassword, newPassword: newPassword)
+          }
+        )
+      }.sheet(
         isPresented: $isPasswordPromptPresented,
         onDismiss: {
           if !isUpdatingAutoStandby { pendingAutoStandby = nil }
@@ -290,6 +318,25 @@ struct SettingsView: View {
         isPasswordPromptPresented = false
       case .authenticationRequired: passwordPromptError = L10n.Settings.autoStandbyInvalidPassword
       case .failed: passwordPromptError = L10n.Settings.autoStandbyUpdateFailed
+      }
+    }
+  }
+
+  private func submitPasswordChange(oldPassword: String, newPassword: String) {
+    isChangingPassword = true
+    changePasswordError = nil
+    Task { @MainActor in
+      let result = await appModel.changeSoundbarPassword(
+        oldPassword: oldPassword,
+        newPassword: newPassword
+      )
+      isChangingPassword = false
+      switch result {
+      case .succeeded:
+        changePasswordError = nil
+        isChangePasswordPresented = false
+      case .authenticationRequired: changePasswordError = L10n.Settings.devicePasswordInvalidCurrent
+      case .failed: changePasswordError = L10n.Settings.devicePasswordChangeFailed
       }
     }
   }
@@ -363,6 +410,101 @@ private struct SoundbarPasswordSheet: View {
   private func submit() {
     guard !isSubmitting else { return }
     onSubmit(password)
+  }
+}
+
+// MARK: - Change Soundbar Password Sheet
+
+private struct ChangeSoundbarPasswordSheet: View {
+  @Binding var errorMessage: String?
+  @Binding var isSubmitting: Bool
+  let onCancel: () -> Void
+  let onSubmit: (String, String) -> Void
+
+  @State private var currentPassword = ""
+  @State private var newPassword = ""
+  @State private var confirmPassword = ""
+  @FocusState private var focusedField: Field?
+
+  private enum Field {
+    case current
+    case new
+    case confirm
+  }
+
+  private var validationError: String? {
+    guard !newPassword.isEmpty || !confirmPassword.isEmpty else { return nil }
+    if newPassword.count < AmbeoAuth.minPasswordLength {
+      return L10n.Settings.devicePasswordTooShort(AmbeoAuth.minPasswordLength)
+    }
+    if newPassword.count > AmbeoAuth.maxPasswordLength {
+      return L10n.Settings.devicePasswordTooLong(AmbeoAuth.maxPasswordLength)
+    }
+    if !confirmPassword.isEmpty, newPassword != confirmPassword {
+      return L10n.Settings.devicePasswordMismatch
+    }
+    return nil
+  }
+
+  private var canSubmit: Bool {
+    !isSubmitting && newPassword.count >= AmbeoAuth.minPasswordLength
+      && newPassword.count <= AmbeoAuth.maxPasswordLength && newPassword == confirmPassword
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text(L10n.Settings.devicePasswordSheetTitle).font(.headline)
+
+      Text(L10n.Settings.devicePasswordSheetMessage).font(.callout).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+
+      VStack(alignment: .leading, spacing: 8) {
+        SecureField(L10n.Settings.devicePasswordCurrentPlaceholder, text: $currentPassword)
+          .textFieldStyle(.roundedBorder).focused($focusedField, equals: .current).disabled(
+            isSubmitting
+          ).onSubmit { focusedField = .new }
+
+        SecureField(L10n.Settings.devicePasswordNewPlaceholder, text: $newPassword).textFieldStyle(
+          .roundedBorder
+        ).focused($focusedField, equals: .new).disabled(isSubmitting).onSubmit {
+          focusedField = .confirm
+        }
+
+        SecureField(L10n.Settings.devicePasswordConfirmPlaceholder, text: $confirmPassword)
+          .textFieldStyle(.roundedBorder).focused($focusedField, equals: .confirm).disabled(
+            isSubmitting
+          ).onSubmit { submit() }
+      }
+
+      if let message = errorMessage ?? validationError {
+        Text(message).font(.caption).foregroundStyle(.red).fixedSize(
+          horizontal: false,
+          vertical: true
+        )
+      }
+
+      HStack {
+        if isSubmitting { ProgressView().controlSize(.small) }
+        Spacer()
+        Button(L10n.Settings.autoStandbyPasswordCancel) {
+          clearFields()
+          onCancel()
+        }.keyboardShortcut(.cancelAction).disabled(isSubmitting)
+        Button(L10n.Settings.autoStandbyPasswordApply) { submit() }.keyboardShortcut(.defaultAction)
+          .disabled(!canSubmit)
+      }
+    }.padding(20).frame(width: 380).onAppear { focusedField = .current }
+  }
+
+  private func submit() {
+    guard canSubmit else { return }
+    onSubmit(currentPassword, newPassword)
+  }
+
+  private func clearFields() {
+    currentPassword = ""
+    newPassword = ""
+    confirmPassword = ""
   }
 }
 

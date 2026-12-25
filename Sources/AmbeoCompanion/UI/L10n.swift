@@ -47,6 +47,27 @@ enum L10n {
     static var networkDeviceHeader: String { tr("settings.networkDevice.header") }
     static var soundbarTitle: String { tr("settings.soundbar.title") }
     static var soundbarSubtitle: String { tr("settings.soundbar.subtitle") }
+    static var devicePasswordTitle: String { tr("settings.devicePassword.title") }
+    static var devicePasswordSubtitle: String { tr("settings.devicePassword.subtitle") }
+    static var devicePasswordChange: String { tr("settings.devicePassword.change") }
+    static var devicePasswordSheetTitle: String { tr("settings.devicePassword.sheet.title") }
+    static var devicePasswordSheetMessage: String { tr("settings.devicePassword.sheet.message") }
+    static var devicePasswordCurrentPlaceholder: String {
+      tr("settings.devicePassword.currentPlaceholder")
+    }
+    static var devicePasswordNewPlaceholder: String { tr("settings.devicePassword.newPlaceholder") }
+    static var devicePasswordConfirmPlaceholder: String {
+      tr("settings.devicePassword.confirmPlaceholder")
+    }
+    static func devicePasswordTooShort(_ minLength: Int) -> String {
+      tr("settings.devicePassword.tooShort", minLength)
+    }
+    static func devicePasswordTooLong(_ maxLength: Int) -> String {
+      tr("settings.devicePassword.tooLong", maxLength)
+    }
+    static var devicePasswordMismatch: String { tr("settings.devicePassword.mismatch") }
+    static var devicePasswordInvalidCurrent: String { tr("settings.devicePassword.invalidCurrent") }
+    static var devicePasswordChangeFailed: String { tr("settings.devicePassword.failed") }
     static var searching: String { tr("settings.searching") }
     static var selectDevice: String { tr("settings.selectDevice") }
     static var notConnected: String { tr("settings.notConnected") }

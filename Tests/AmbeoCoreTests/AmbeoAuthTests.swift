@@ -58,6 +58,26 @@ private final class AuthenticatedSoundbarProtocol: URLProtocol, @unchecked Senda
     state.record(method: method, authHeader: authHeader)
 
     if url.path == "/api/getData" {
+      if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+        components.queryItems?.first(where: { $0.name == "path" })?.value
+          == "webserver:changePassword"
+      {
+        if let requiredPassword = state.requiredPassword {
+          guard let authHeader,
+            Self.verify(
+              header: authHeader,
+              uri: url.absoluteString,
+              payload: nil,
+              password: requiredPassword
+            )
+          else {
+            respond(statusCode: 401, json: #"{"error":"Unauthorized"}"#, url: url)
+            return
+          }
+        }
+        respond(statusCode: 200, json: "[null]", url: url)
+        return
+      }
       respond(
         statusCode: 200,
         json: #"{"value":{"type":"i32_","i32_":\#(state.maxIdleTime)}}"#,
@@ -82,6 +102,35 @@ private final class AuthenticatedSoundbarProtocol: URLProtocol, @unchecked Senda
           respond(statusCode: 401, json: #"{"error":"Unauthorized"}"#, url: url)
           return
         }
+      }
+
+      if let bodyData,
+        let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
+        let path = json["path"] as? String, path == "webserver:changePassword"
+      {
+        guard let authHeader, let encryptedValue = json["value"] as? String,
+          let salt = Self.extractSalt(from: authHeader),
+          let requiredPassword = state.requiredPassword
+        else {
+          respond(statusCode: 400, json: #"{"error":"Bad request"}"#, url: url)
+          return
+        }
+        let key = AmbeoAuth.hashedPassword(password: requiredPassword, salt: salt)
+        guard
+          let decrypted = try? AmbeoAuth.decryptAES256CBC(
+            ciphertextBase64: encryptedValue,
+            key: key
+          ),
+          let payloadObj = try? JSONSerialization.jsonObject(with: Data(decrypted.utf8))
+            as? [String: String], payloadObj["oldPassword"] == requiredPassword,
+          let newPassword = payloadObj["newPassword"]
+        else {
+          respond(statusCode: 401, json: #"{"error":"Unauthorized"}"#, url: url)
+          return
+        }
+        state.requiredPassword = newPassword
+        respond(statusCode: 200, json: "null", url: url)
+        return
       }
 
       if let bodyData,
@@ -125,6 +174,14 @@ private final class AuthenticatedSoundbarProtocol: URLProtocol, @unchecked Senda
     return data
   }
 
+  private static func extractSalt(from header: String) -> Data? {
+    let parts = header.split(separator: " ", maxSplits: 1)
+    guard parts.count == 2 else { return nil }
+    let fields = parts[1].split(separator: ".", omittingEmptySubsequences: false)
+    guard fields.count == 4 else { return nil }
+    return Data(base64Encoded: String(fields[1]))
+  }
+
   private static func verify(
     header: String,
     uri: String,
@@ -132,7 +189,10 @@ private final class AuthenticatedSoundbarProtocol: URLProtocol, @unchecked Senda
     password: String
   ) -> Bool {
     let parts = header.split(separator: " ", maxSplits: 1)
-    guard parts.count == 2, parts[0] == "HMAC_SHA256" else { return false }
+    guard parts.count == 2, parts[0] == "HMAC_SHA256" || parts[0] == "HMAC_SHA256_AES256" else {
+      return false
+    }
+    let encrypted = parts[0] == "HMAC_SHA256_AES256"
     let fields = parts[1].split(separator: ".", omittingEmptySubsequences: false)
     guard fields.count == 4, let userData = Data(base64Encoded: String(fields[0])),
       let user = String(data: userData, encoding: .utf8),
@@ -145,7 +205,8 @@ private final class AuthenticatedSoundbarProtocol: URLProtocol, @unchecked Senda
       user: user,
       password: password,
       salt: salt,
-      timestampMs: ts
+      timestampMs: ts,
+      encrypted: encrypted
     )
     return expected == header
   }
@@ -274,5 +335,55 @@ private final class AuthenticatedSoundbarProtocol: URLProtocol, @unchecked Senda
     )
     #expect(await client.state.maxIdleTime == 1800)
     #expect(state.receivedMethods.last == "GET")
+  }
+
+  @Test("AES-256-CBC round-trips encrypted JSON payloads and prepends the 16-byte IV")
+  func aes256CBCRoundTrip() throws {
+    let salt = Data((0..<16).map(UInt8.init))
+    let iv = Data((16..<32).map(UInt8.init))
+    let key = AmbeoAuth.hashedPassword(password: "current-pass", salt: salt)
+    let plaintext = try AmbeoAuth.changePasswordValueJSON(
+      oldPassword: "current-pass",
+      newPassword: "NewStrongPassword!123"
+    )
+    let encrypted = try AmbeoAuth.encryptAES256CBC(plaintext: plaintext, key: key, iv: iv)
+    let decoded = try #require(Data(base64Encoded: encrypted))
+    #expect(decoded.prefix(16) == iv)
+    let decrypted = try AmbeoAuth.decryptAES256CBC(ciphertextBase64: encrypted, key: key)
+    #expect(decrypted == plaintext)
+  }
+
+  @Test("changePassword sends HMAC_SHA256_AES256 encrypted payload and verifies the new password")
+  func changePasswordFlow() async throws {
+    let host = "pwchange-\(UUID().uuidString).local"
+    let state = AuthenticatedSoundbarProtocol.State()
+    state.requiredPassword = "old-password-1"
+    AuthenticatedSoundbarProtocol.install(state, forHost: host)
+
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [AuthenticatedSoundbarProtocol.self]
+    let client = AmbeoClient(host: host, configuration: config)
+    defer { Task { await client.shutdown() } }
+
+    await client.register(AmbeoEndpoint.System.MaxIdleTime())
+
+    // Wrong current password -> authenticationRequired
+    do {
+      try await client.changePassword(oldPassword: "wrong-password", newPassword: "NewPassword123!")
+      Issue.record("expected authenticationRequired")
+    } catch let error as AmbeoClientError { #expect(error == .authenticationRequired) }
+    #expect(state.requiredPassword == "old-password-1")
+
+    // Correct current password -> succeeds and new password is verified
+    try await client.changePassword(oldPassword: "old-password-1", newPassword: "NewPassword123!")
+    #expect(state.requiredPassword == "NewPassword123!")
+
+    // Subsequent authenticated write works with the new password
+    try await client.setAuthenticated(
+      AmbeoEndpoint.System.MaxIdleTime(),
+      valueJSON: #"{"type":"i32_","i32_":0}"#,
+      password: "NewPassword123!"
+    )
+    #expect(await client.state.maxIdleTime == 0)
   }
 }

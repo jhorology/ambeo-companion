@@ -28,6 +28,8 @@ It resolves volume adjustment limitations in macOS eARC / HDMI passthrough setup
 - **Auto Standby Control (Authenticated)**:
   - Displays the soundbar's current auto-standby timeout (`Off / 5 min / 10 min / 15 min / 30 min`) in Settings and lets you change it directly—an option hidden in the official Smart Control app and Web UI.
   - On firmware 1.0.138+ where `settings:/system/*` writes require device authentication (`authMode = setData`), prompts for your Smart Control device password on demand and signs the write with `HMAC_SHA256`. The password is kept only in memory for the current session and is never written to disk.
+- **Device Password Change (No Factory Reset)**:
+  - Changes the soundbar's webserver password (`webserver:changePassword`) directly from **Settings > Network Device > Device Password** (or from the terminal via `./Scripts/change-password.py`) using `HMAC_SHA256_AES256`, avoiding a full factory reset when the Web UI provides no password-change screen.
 - **Wake Up Soundbar (One-Click & One-Key Force Wake)**:
   - Instantly wakes the soundbar and restores HDMI TV audio with a single action—via the menu bar "Wake Up Soundbar" item or an assigned global shortcut—even if the soundbar has entered Eco Standby and severed the HDMI/eARC audio link.
   - Eliminates the need for manual workarounds such as toggling between AirPlay and HDMI.

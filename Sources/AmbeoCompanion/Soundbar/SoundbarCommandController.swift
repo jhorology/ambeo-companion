@@ -11,6 +11,12 @@ import Logging
     case failed
   }
 
+  enum PasswordChangeResult: Equatable, Sendable {
+    case succeeded
+    case authenticationRequired
+    case failed
+  }
+
   enum LedTarget: Sendable, Equatable {
     case all
     case ledBar
@@ -232,6 +238,21 @@ import Logging
       return .succeeded
     } catch AmbeoClientError.authenticationRequired { return .authenticationRequired } catch {
       Logger.lifecycle.warning("Failed to set Auto Standby (\(error.localizedDescription))")
+      return .failed
+    }
+  }
+
+  static func changePassword(
+    oldPassword: String,
+    newPassword: String,
+    client: AmbeoClient
+  ) async -> PasswordChangeResult {
+    do {
+      try await client.changePassword(oldPassword: oldPassword, newPassword: newPassword)
+      Logger.lifecycle.info("Soundbar device password updated")
+      return .succeeded
+    } catch AmbeoClientError.authenticationRequired { return .authenticationRequired } catch {
+      Logger.lifecycle.warning("Failed to change soundbar password (\(error.localizedDescription))")
       return .failed
     }
   }

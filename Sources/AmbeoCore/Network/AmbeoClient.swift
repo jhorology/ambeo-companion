@@ -500,6 +500,102 @@ public actor AmbeoClient {
     applyLocalWrite(endpoint, responseData: data, valueJSON: valueJSON)
   }
 
+  /// Verifies that `password` is accepted by the soundbar's protected `webserver:changePassword`
+  /// GET endpoint. Throws `AmbeoClientError.authenticationRequired` on HTTP 401/403.
+  public func verifyPassword(
+    _ password: String,
+    user: String = AmbeoAuth.defaultUser,
+    timeout: TimeInterval? = nil
+  ) async throws {
+    guard !isShutDown else { throw URLError(.cancelled) }
+    var components = URLComponents()
+    components.scheme = "http"
+    components.host = host
+    components.path = "/api/getData"
+    components.queryItems = [
+      URLQueryItem(name: "path", value: "webserver:changePassword"),
+      URLQueryItem(name: "roles", value: "value"),
+    ]
+    guard let url = components.url else { return }
+
+    let authHeader = AmbeoAuth.authorizationHeader(
+      uri: url.absoluteString,
+      user: user,
+      password: password
+    )
+    var request = URLRequest(url: url)
+    request.httpMethod = "GET"
+    request.setValue(authHeader, forHTTPHeaderField: "Authorization")
+    if let timeout { request.timeoutInterval = timeout }
+
+    let (_, response) = try await session.data(for: request)
+    if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+      if http.statusCode == 401 || http.statusCode == 403 {
+        throw AmbeoClientError.authenticationRequired
+      }
+      throw AmbeoClientError.httpError(statusCode: http.statusCode)
+    }
+  }
+
+  /// Changes the soundbar's webserver password via `webserver:changePassword` (`role=activate`)
+  /// using `HMAC_SHA256_AES256`, then verifies the new password immediately.
+  public func changePassword(
+    oldPassword: String,
+    newPassword: String,
+    user: String = AmbeoAuth.defaultUser,
+    timeout: TimeInterval? = nil
+  ) async throws {
+    guard !isShutDown else { throw URLError(.cancelled) }
+    var components = URLComponents()
+    components.scheme = "http"
+    components.host = host
+    components.path = "/api/setData"
+    guard let url = components.url else { return }
+
+    let salt = AmbeoAuth.randomSalt()
+    let key = AmbeoAuth.hashedPassword(password: oldPassword, salt: salt)
+    let valueJSON = try AmbeoAuth.changePasswordValueJSON(
+      user: user,
+      oldPassword: oldPassword,
+      newPassword: newPassword
+    )
+    let payload = try AmbeoAuth.setDataEncryptedPostBody(
+      path: "webserver:changePassword",
+      role: "activate",
+      valueJSON: valueJSON,
+      key: key
+    )
+    let authHeader = AmbeoAuth.authorizationHeader(
+      uri: url.absoluteString,
+      payload: payload,
+      user: user,
+      password: oldPassword,
+      salt: salt,
+      encrypted: true
+    )
+
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    request.httpBody = Data(payload.utf8)
+    request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+    request.setValue("application/json, text/plain;q=0.1", forHTTPHeaderField: "Accept")
+    request.setValue(authHeader, forHTTPHeaderField: "Authorization")
+    if let timeout { request.timeoutInterval = timeout }
+
+    let (_, response) = try await session.data(for: request)
+    if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+      if http.statusCode == 401 || http.statusCode == 403 {
+        Logger.network.notice("Password change rejected: HTTP \(http.statusCode)")
+        throw AmbeoClientError.authenticationRequired
+      }
+      Logger.network.error("Password change failed: HTTP \(http.statusCode)")
+      throw AmbeoClientError.httpError(statusCode: http.statusCode)
+    }
+
+    try await verifyPassword(newPassword, user: user, timeout: timeout)
+    Logger.network.info("Soundbar device password changed and verified.")
+  }
+
   private func applyLocalWrite<E: AmbeoEndpointProtocol>(
     _ endpoint: E,
     responseData: Data,

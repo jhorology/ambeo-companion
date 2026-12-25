@@ -620,6 +620,26 @@ import Observation
     return result
   }
 
+  func changeSoundbarPassword(
+    oldPassword: String,
+    newPassword: String
+  ) async -> SoundbarCommandController.PasswordChangeResult {
+    guard !isShuttingDown, let client = ambeoClient else { return .failed }
+    let uid = settings.ambeoUid
+    let result = await SoundbarCommandController.changePassword(
+      oldPassword: oldPassword,
+      newPassword: newPassword,
+      client: client
+    )
+    switch result {
+    case .succeeded: sessionPasswords[uid] = newPassword
+    case .authenticationRequired:
+      if sessionPasswords[uid] == oldPassword { sessionPasswords.removeValue(forKey: uid) }
+    case .failed: break
+    }
+    return result
+  }
+
   func cycleAllLedsBrightness() async {
     guard !isShuttingDown, let client = ambeoClient,
       let brightness = await SoundbarCommandController.cycleAllLedsBrightness(client: client)

@@ -51,6 +51,21 @@ private final class StandbyAuthProtocol: URLProtocol, @unchecked Sendable {
     }
 
     if url.path == "/api/getData" {
+      if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+        components.queryItems?.first(where: { $0.name == "path" })?.value
+          == "webserver:changePassword"
+      {
+        if let required = device.password {
+          guard let header = request.value(forHTTPHeaderField: "Authorization"),
+            verify(header: header, uri: url.absoluteString, payload: nil, password: required)
+          else {
+            respond(401, #"{"error":"Unauthorized"}"#, url)
+            return
+          }
+        }
+        respond(200, "[null]", url)
+        return
+      }
       respond(200, #"{"value":{"type":"i32_","i32_":\#(device.maxIdleTime)}}"#, url)
       return
     }
@@ -66,6 +81,35 @@ private final class StandbyAuthProtocol: URLProtocol, @unchecked Sendable {
           respond(401, #"{"error":"Unauthorized"}"#, url)
           return
         }
+      }
+
+      if let bodyData,
+        let json = try? JSONSerialization.jsonObject(with: bodyData) as? [String: Any],
+        let path = json["path"] as? String, path == "webserver:changePassword"
+      {
+        guard let header = request.value(forHTTPHeaderField: "Authorization"),
+          let encryptedValue = json["value"] as? String, let salt = extractSalt(from: header),
+          let required = device.password
+        else {
+          respond(400, #"{"error":"Bad request"}"#, url)
+          return
+        }
+        let key = AmbeoAuth.hashedPassword(password: required, salt: salt)
+        guard
+          let decrypted = try? AmbeoAuth.decryptAES256CBC(
+            ciphertextBase64: encryptedValue,
+            key: key
+          ),
+          let payloadObj = try? JSONSerialization.jsonObject(with: Data(decrypted.utf8))
+            as? [String: String], payloadObj["oldPassword"] == required,
+          let newPassword = payloadObj["newPassword"]
+        else {
+          respond(401, #"{"error":"Unauthorized"}"#, url)
+          return
+        }
+        device.password = newPassword
+        respond(200, "null", url)
+        return
       }
 
       if let bodyData,
@@ -98,9 +142,20 @@ private final class StandbyAuthProtocol: URLProtocol, @unchecked Sendable {
     return data
   }
 
+  private func extractSalt(from header: String) -> Data? {
+    let parts = header.split(separator: " ", maxSplits: 1)
+    guard parts.count == 2 else { return nil }
+    let fields = parts[1].split(separator: ".", omittingEmptySubsequences: false)
+    guard fields.count == 4 else { return nil }
+    return Data(base64Encoded: String(fields[1]))
+  }
+
   private func verify(header: String, uri: String, payload: String?, password: String) -> Bool {
     let parts = header.split(separator: " ", maxSplits: 1)
-    guard parts.count == 2, parts[0] == "HMAC_SHA256" else { return false }
+    guard parts.count == 2, parts[0] == "HMAC_SHA256" || parts[0] == "HMAC_SHA256_AES256" else {
+      return false
+    }
+    let encrypted = parts[0] == "HMAC_SHA256_AES256"
     let fields = parts[1].split(separator: ".", omittingEmptySubsequences: false)
     guard fields.count == 4, let userData = Data(base64Encoded: String(fields[0])),
       let user = String(data: userData, encoding: .utf8),
@@ -112,7 +167,8 @@ private final class StandbyAuthProtocol: URLProtocol, @unchecked Sendable {
       user: user,
       password: password,
       salt: salt,
-      timestampMs: ts
+      timestampMs: ts,
+      encrypted: encrypted
     ) == header
   }
 
@@ -191,6 +247,34 @@ private final class StandbyAuthProtocol: URLProtocol, @unchecked Sendable {
     // Providing the new password succeeds
     let unlockedAgain = await model.setAutoStandby(0, password: "pw-rotated")
     #expect(unlockedAgain == .succeeded)
+    #expect(model.maxIdleTime == 0)
+  }
+
+  @Test("Changing the soundbar password updates the in-memory session cache for Auto Standby")
+  func passwordChangeUpdatesSessionCache() async {
+    let device = StandbyAuthProtocol.Device()
+    let (model, client) = await makeModel(device: device)
+    defer { Task { await client.shutdown() } }
+
+    // Wrong current password -> rejected
+    let rejected = await model.changeSoundbarPassword(
+      oldPassword: "wrong",
+      newPassword: "NewStrongPassword1!"
+    )
+    #expect(rejected == .authenticationRequired)
+    #expect(device.password == "pw-initial")
+
+    // Correct current password -> succeeds and caches the new password
+    let changed = await model.changeSoundbarPassword(
+      oldPassword: "pw-initial",
+      newPassword: "NewStrongPassword1!"
+    )
+    #expect(changed == .succeeded)
+    #expect(device.password == "NewStrongPassword1!")
+
+    // Immediate Auto Standby write without passing password uses the new cached password
+    let standby = await model.setAutoStandby(0)
+    #expect(standby == .succeeded)
     #expect(model.maxIdleTime == 0)
   }
 }
