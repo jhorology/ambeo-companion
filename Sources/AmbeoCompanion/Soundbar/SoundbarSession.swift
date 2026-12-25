@@ -103,6 +103,7 @@ import Observation
       group.addTask { await client.register(AmbeoEndpoint.Audio.NightMode()) }
       group.addTask { await client.register(AmbeoEndpoint.Audio.VoiceEnhancement()) }
       group.addTask { await client.register(AmbeoEndpoint.Audio.EcoMode()) }
+      group.addTask { await client.register(AmbeoEndpoint.System.MaxIdleTime()) }
       group.addTask { await client.register(AmbeoEndpoint.Audio.DecoderAudioFormat()) }
       group.addTask { await client.register(AmbeoEndpoint.UI.LedBarBrightness()) }
       group.addTask { await client.register(AmbeoEndpoint.UI.CodecLedBrightness()) }

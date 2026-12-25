@@ -25,6 +25,9 @@ It resolves volume adjustment limitations in macOS eARC / HDMI passthrough setup
   - When a format change is detected while `Music.app` is playing, the app immediately mutes the AMBEO Soundbar, waits for the soundbar decoder to lock onto the new input format, rewinds `Music.app` to `0:00` via Automation, waits a configurable delay (`Stealth Rewind Delay`, default 250 ms) for pre-seek audio buffers to drain, and then unmutes (the 5-second safety timeout is armed when the transition starts, so it also covers a slow mute request; mute and unmute requests are capped at 2 s each, and the soundbar is never left muted).
 - **Fallback Audio Format Control**:
   - Automatically falls back to a designated format (e.g., 48 kHz 2ch) when Dolby Atmos is not playing, preventing macOS from defaulting to 192 kHz and causing unnecessary processing overhead or latency.
+- **Auto Standby Control (Authenticated)**:
+  - Displays the soundbar's current auto-standby timeout (`Off / 5 min / 10 min / 15 min / 30 min`) in Settings and lets you change it directly—an option hidden in the official Smart Control app and Web UI.
+  - On firmware 1.0.138+ where `settings:/system/*` writes require device authentication (`authMode = setData`), prompts for your Smart Control device password on demand and signs the write with `HMAC_SHA256`. The password is kept only in memory for the current session and is never written to disk.
 - **Wake Up Soundbar (One-Click & One-Key Force Wake)**:
   - Instantly wakes the soundbar and restores HDMI TV audio with a single action—via the menu bar "Wake Up Soundbar" item or an assigned global shortcut—even if the soundbar has entered Eco Standby and severed the HDMI/eARC audio link.
   - Eliminates the need for manual workarounds such as toggling between AirPlay and HDMI.

@@ -70,6 +70,21 @@ enum L10n {
     static var stealthRewindDelaySubtitle: String { tr("settings.stealthRewindDelay.subtitle") }
     static var atmosBoostTitle: String { tr("settings.atmosBoost.title") }
     static var atmosBoostSubtitle: String { tr("settings.atmosBoost.subtitle") }
+    static var autoStandbyTitle: String { tr("settings.autoStandby.title") }
+    static var autoStandbySubtitle: String { tr("settings.autoStandby.subtitle") }
+    static var autoStandbyOff: String { tr("settings.autoStandby.off") }
+    static func autoStandbyMinutes(_ minutes: Int) -> String {
+      tr("settings.autoStandby.minutes", minutes)
+    }
+    static var autoStandbyPasswordTitle: String { tr("settings.autoStandby.password.title") }
+    static var autoStandbyPasswordMessage: String { tr("settings.autoStandby.password.message") }
+    static var autoStandbyPasswordPlaceholder: String {
+      tr("settings.autoStandby.password.placeholder")
+    }
+    static var autoStandbyPasswordCancel: String { tr("settings.autoStandby.password.cancel") }
+    static var autoStandbyPasswordApply: String { tr("settings.autoStandby.password.apply") }
+    static var autoStandbyInvalidPassword: String { tr("settings.autoStandby.password.invalid") }
+    static var autoStandbyUpdateFailed: String { tr("settings.autoStandby.password.failed") }
     static var languageTitle: String { tr("settings.language.title") }
     static var languageSubtitle: String { tr("settings.language.subtitle") }
     static var languageSystem: String { tr("settings.language.system") }

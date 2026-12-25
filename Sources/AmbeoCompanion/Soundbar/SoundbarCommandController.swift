@@ -5,6 +5,12 @@ import Logging
 /// Executes user-initiated remote control commands against `AmbeoClient` and holds pure helper
 /// functions for preset/level cycling and OSD path eligibility.
 @MainActor enum SoundbarCommandController {
+  enum AutoStandbyWriteResult: Equatable, Sendable {
+    case succeeded
+    case authenticationRequired
+    case failed
+  }
+
   enum LedTarget: Sendable, Equatable {
     case all
     case ledBar
@@ -208,6 +214,25 @@ import Logging
     } catch {
       Logger.lifecycle.error("Failed to awake soundbar: \(error.localizedDescription)")
       return false
+    }
+  }
+
+  static func setAutoStandby(
+    _ seconds: Int,
+    client: AmbeoClient,
+    password: String? = nil
+  ) async -> AutoStandbyWriteResult {
+    do {
+      try await client.setAuthenticated(
+        AmbeoEndpoint.System.MaxIdleTime(),
+        valueJSON: "{\"type\":\"i32_\",\"i32_\":\(seconds)}",
+        password: password
+      )
+      Logger.lifecycle.info("Updated Auto Standby to \(seconds) seconds")
+      return .succeeded
+    } catch AmbeoClientError.authenticationRequired { return .authenticationRequired } catch {
+      Logger.lifecycle.warning("Failed to set Auto Standby (\(error.localizedDescription))")
+      return .failed
     }
   }
 

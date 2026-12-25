@@ -55,6 +55,17 @@
 "settings.stealthRewindDelay.subtitle" = "0:00に巻き戻してからミュートを解除するまでの待機時間。曲の再開前に音が漏れる場合は長く、曲の冒頭が欠ける場合は短くしてください。";
 "settings.atmosBoost.title" = "Atmosブースト";
 "settings.atmosBoost.subtitle" = "Dolby Atmosとステレオの再生が切り替わるときに自動で適用する音量オフセット。";
+"settings.autoStandby.title" = "自動スタンバイ";
+"settings.autoStandby.subtitle" = "無音状態が続いてからサウンドバーがネットワークスタンバイに入るまでの時間。ファームウェア1.0.138以降では変更時にデバイスのパスワードが必要です。";
+"settings.autoStandby.off" = "オフ（しない）";
+"settings.autoStandby.minutes" = "%d分";
+"settings.autoStandby.password.title" = "サウンドバーのパスワードが必要です";
+"settings.autoStandby.password.message" = "自動スタンバイを変更するには、Smart Controlで設定したデバイスのパスワードを入力してください。パスワードはアプリを終了するまでメモリ上にのみ保持されます。";
+"settings.autoStandby.password.placeholder" = "デバイスのパスワード";
+"settings.autoStandby.password.cancel" = "キャンセル";
+"settings.autoStandby.password.apply" = "適用";
+"settings.autoStandby.password.invalid" = "パスワードが正しくありません。もう一度入力してください。";
+"settings.autoStandby.password.failed" = "自動スタンバイを変更できませんでした。サウンドバーとの接続を確認してください。";
 "settings.language.title" = "言語";
 "settings.language.subtitle" = "このアプリで使う言語をmacOSの設定から変更します。ショートカットの入力欄とシステムのアクセス許可ダイアログは、アプリの再起動後に切り替わります。";
 "settings.language.system" = "システムのデフォルト";

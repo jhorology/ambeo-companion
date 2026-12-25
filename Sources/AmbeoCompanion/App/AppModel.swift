@@ -26,6 +26,8 @@ import Observation
 
   private var isShuttingDown = false
   private var lastOSDTask: Task<Void, Never>?
+  /// In-memory-only soundbar passwords keyed by `ambeoUid`. Never persisted to disk or Keychain.
+  private var sessionPasswords: [String: String] = [:]
 
   // MARK: - Observable State Forwarded to UI & Tests
 
@@ -113,6 +115,7 @@ import Observation
   }
 
   var soundbarState: AmbeoState? { session.soundbarState }
+  var maxIdleTime: Int? { soundbarState?.maxIdleTime }
 
   var isAtmosActive: Bool { atmosBoost.isAtmosActive }
 
@@ -593,6 +596,28 @@ import Observation
       )
     }
     await syncAndShowOverlay()
+  }
+
+  func setAutoStandby(
+    _ seconds: Int,
+    password: String? = nil
+  ) async -> SoundbarCommandController.AutoStandbyWriteResult {
+    guard !isShuttingDown, let client = ambeoClient else { return .failed }
+    let uid = settings.ambeoUid
+    let effectivePassword = password ?? sessionPasswords[uid]
+    let result = await SoundbarCommandController.setAutoStandby(
+      seconds,
+      client: client,
+      password: effectivePassword
+    )
+    switch result {
+    case .succeeded:
+      if let password { sessionPasswords[uid] = password }
+      await session.refreshSoundbarState(from: client)
+    case .authenticationRequired: sessionPasswords.removeValue(forKey: uid)
+    case .failed: break
+    }
+    return result
   }
 
   func cycleAllLedsBrightness() async {

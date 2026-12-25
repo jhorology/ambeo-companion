@@ -8,6 +8,22 @@ struct SettingsView: View {
   private var availableAudioDevices: [AudioDevice] { appModel.availableAudioDevices }
   @State private var supportedFormats: [AudioPhysicalFormat] = []
   @State private var isShortcutsPresented = false
+  @State private var pendingAutoStandby: Int? = nil
+  @State private var isUpdatingAutoStandby = false
+  @State private var isPasswordPromptPresented = false
+  @State private var passwordPromptError: String? = nil
+
+  private var displayedAutoStandby: Int? { pendingAutoStandby ?? appModel.maxIdleTime }
+
+  private var autoStandbySelection: Binding<Int?> {
+    Binding(
+      get: { displayedAutoStandby },
+      set: { newValue in
+        guard let seconds = newValue, seconds != appModel.maxIdleTime else { return }
+        requestAutoStandbyChange(to: seconds)
+      }
+    )
+  }
 
   /// Picker writes `""` when the saved UID is missing from its tags (first frame, or the
   /// output dropped out of CoreAudio's list). Ignore that write so the setting stays put.
@@ -166,6 +182,25 @@ struct SettingsView: View {
           }
         }
 
+        LabeledDescription(
+          title: L10n.Settings.autoStandbyTitle,
+          subtitle: L10n.Settings.autoStandbySubtitle
+        ) {
+          Picker("", selection: autoStandbySelection) {
+            if displayedAutoStandby == nil {
+              Text(L10n.Settings.notConnected).tag(Int?.none)
+            } else if let current = displayedAutoStandby,
+              !AmbeoEndpoint.System.MaxIdleTime.supportedValues.contains(current)
+            {
+              Text(L10n.Settings.autoStandbyMinutes(max(1, current / 60))).tag(Optional(current))
+            }
+            Text(L10n.Settings.autoStandbyOff).tag(Optional(0))
+            ForEach([5, 10, 15, 30], id: \.self) { minutes in
+              Text(L10n.Settings.autoStandbyMinutes(minutes)).tag(Optional(minutes * 60))
+            }
+          }.labelsHidden().disabled(appModel.maxIdleTime == nil || isUpdatingAutoStandby)
+        }
+
       } header: {
         Text(L10n.Settings.preferencesHeader)
       }
@@ -195,10 +230,69 @@ struct SettingsView: View {
         for: appModel.settings.audioDeviceUid,
         current: appModel.settings.fallbackAudioFormatID
       )
+    }.onChange(of: appModel.settings.ambeoUid) { _, _ in
+      pendingAutoStandby = nil
+      isUpdatingAutoStandby = false
+      isPasswordPromptPresented = false
+      passwordPromptError = nil
     }.sheet(isPresented: $isShortcutsPresented) { ShortcutsSettingsView().environment(appModel) }
+      .sheet(
+        isPresented: $isPasswordPromptPresented,
+        onDismiss: {
+          if !isUpdatingAutoStandby { pendingAutoStandby = nil }
+          passwordPromptError = nil
+        }
+      ) {
+        if let targetSeconds = pendingAutoStandby {
+          SoundbarPasswordSheet(
+            errorMessage: $passwordPromptError,
+            isSubmitting: $isUpdatingAutoStandby,
+            onCancel: {
+              pendingAutoStandby = nil
+              passwordPromptError = nil
+              isPasswordPromptPresented = false
+            },
+            onSubmit: { password in
+              submitAuthenticatedAutoStandby(targetSeconds, password: password)
+            }
+          )
+        }
+      }
   }
 
   // MARK: - Helpers
+
+  private func requestAutoStandbyChange(to seconds: Int) {
+    pendingAutoStandby = seconds
+    isUpdatingAutoStandby = true
+    passwordPromptError = nil
+    Task { @MainActor in
+      let result = await appModel.setAutoStandby(seconds)
+      isUpdatingAutoStandby = false
+      switch result {
+      case .succeeded: pendingAutoStandby = nil
+      case .authenticationRequired: isPasswordPromptPresented = true
+      case .failed: pendingAutoStandby = nil
+      }
+    }
+  }
+
+  private func submitAuthenticatedAutoStandby(_ seconds: Int, password: String) {
+    isUpdatingAutoStandby = true
+    passwordPromptError = nil
+    Task { @MainActor in
+      let result = await appModel.setAutoStandby(seconds, password: password)
+      isUpdatingAutoStandby = false
+      switch result {
+      case .succeeded:
+        pendingAutoStandby = nil
+        passwordPromptError = nil
+        isPasswordPromptPresented = false
+      case .authenticationRequired: passwordPromptError = L10n.Settings.autoStandbyInvalidPassword
+      case .failed: passwordPromptError = L10n.Settings.autoStandbyUpdateFailed
+      }
+    }
+  }
 
   private func refreshFormats(for deviceUID: String, current currentID: String) {
     guard let device = availableAudioDevices.first(where: { $0.uid == deviceUID }) else {
@@ -221,6 +315,54 @@ struct SettingsView: View {
       let format = supportedFormats.first(where: { $0.id == formatID })
     else { return }
     AudioDeviceMonitor.shared.fallback(format: format, for: device.id)
+  }
+}
+
+// MARK: - Soundbar Password Sheet
+
+private struct SoundbarPasswordSheet: View {
+  @Binding var errorMessage: String?
+  @Binding var isSubmitting: Bool
+  let onCancel: () -> Void
+  let onSubmit: (String) -> Void
+
+  @State private var password = ""
+  @FocusState private var isPasswordFocused: Bool
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text(L10n.Settings.autoStandbyPasswordTitle).font(.headline)
+
+      Text(L10n.Settings.autoStandbyPasswordMessage).font(.callout).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+
+      SecureField(L10n.Settings.autoStandbyPasswordPlaceholder, text: $password).textFieldStyle(
+        .roundedBorder
+      ).focused($isPasswordFocused).disabled(isSubmitting).onSubmit { submit() }
+
+      if let errorMessage {
+        Text(errorMessage).font(.caption).foregroundStyle(.red).fixedSize(
+          horizontal: false,
+          vertical: true
+        )
+      }
+
+      HStack {
+        if isSubmitting { ProgressView().controlSize(.small) }
+        Spacer()
+        Button(L10n.Settings.autoStandbyPasswordCancel) {
+          password = ""
+          onCancel()
+        }.keyboardShortcut(.cancelAction).disabled(isSubmitting)
+        Button(L10n.Settings.autoStandbyPasswordApply) { submit() }.keyboardShortcut(.defaultAction)
+          .disabled(isSubmitting)
+      }
+    }.padding(20).frame(width: 360).onAppear { isPasswordFocused = true }
+  }
+
+  private func submit() {
+    guard !isSubmitting else { return }
+    onSubmit(password)
   }
 }
 

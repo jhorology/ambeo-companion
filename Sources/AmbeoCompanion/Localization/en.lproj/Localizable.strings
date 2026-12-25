@@ -55,6 +55,17 @@
 "settings.stealthRewindDelay.subtitle" = "Wait time before unmuting after rewinding to 0:00. Increase if a brief sound leaks before the track restarts; decrease if the beginning of the track is clipped.";
 "settings.atmosBoost.title" = "Atmos Boost";
 "settings.atmosBoost.subtitle" = "Volume offset automatically applied when switching between Dolby Atmos and stereo playback.";
+"settings.autoStandby.title" = "Auto Standby";
+"settings.autoStandby.subtitle" = "Time with no audio playback before the soundbar enters network standby. Firmware 1.0.138+ prompts for your device password when changing this setting.";
+"settings.autoStandby.off" = "Off (Never)";
+"settings.autoStandby.minutes" = "%d minutes";
+"settings.autoStandby.password.title" = "Soundbar Password Required";
+"settings.autoStandby.password.message" = "Enter the device password configured in Smart Control to change Auto Standby. It is kept only in memory until you quit the app.";
+"settings.autoStandby.password.placeholder" = "Device Password";
+"settings.autoStandby.password.cancel" = "Cancel";
+"settings.autoStandby.password.apply" = "Apply";
+"settings.autoStandby.password.invalid" = "Incorrect password. Please try again.";
+"settings.autoStandby.password.failed" = "Could not update Auto Standby. Check the connection to your soundbar.";
 "settings.language.title" = "Language";
 "settings.language.subtitle" = "Overrides the macOS language for this app. Shortcut recorders and system permission prompts switch after relaunching.";
 "settings.language.system" = "System Default";

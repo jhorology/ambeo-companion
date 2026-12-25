@@ -424,20 +424,102 @@ public actor AmbeoClient {
       Logger.network.error("setData error: HTTP \(http.statusCode): \(body)")
       throw URLError(.badServerResponse)
     } else {
-      var updatedValue: E.Payload? = nil
-      if let single = try? decoder.decode(AmbeoEntry<E>.self, from: data), let v = single.value {
-        updatedValue = v
-      } else if let container = try? decoder.decode(
-        AmbeoValueContainer<E.Payload>.self,
-        from: Data(valueJSON.utf8)
-      ) {
-        updatedValue = container.decodedValue
-      }
+      applyLocalWrite(endpoint, responseData: data, valueJSON: valueJSON)
+    }
+  }
 
-      if let v = updatedValue {
-        updateState(path: endpoint.path, newValue: v)
-        expectedEchoValues[endpoint.path, default: []].insert(echoToken(v))
+  /// Sets a value on a potentially auth-protected endpoint (e.g. `settings:/system/maxIdleTime`).
+  ///
+  /// - When `password` is `nil`, sends an unauthenticated GET `/api/setData` so older firmware
+  ///   without `authMode = setData` succeeds without prompting.
+  /// - When `password` is provided, sends a POST `/api/setData` signed with the Webclient's
+  ///   `HMAC_SHA256` `Authorization` header.
+  /// - Throws `AmbeoClientError.authenticationRequired` when the device replies with HTTP 401/403.
+  public func setAuthenticated<E: AmbeoEndpointProtocol>(
+    _ endpoint: E,
+    valueJSON: String,
+    role: String = "value",
+    password: String? = nil,
+    timeout: TimeInterval? = nil
+  ) async throws {
+    guard !isShutDown else { throw URLError(.cancelled) }
+
+    var request: URLRequest
+    if let password {
+      var components = URLComponents()
+      components.scheme = "http"
+      components.host = host
+      components.path = "/api/setData"
+      guard let url = components.url else { return }
+
+      let payload = try AmbeoAuth.setDataPostBody(
+        path: endpoint.path,
+        role: role,
+        valueJSON: valueJSON
+      )
+      let authHeader = AmbeoAuth.authorizationHeader(
+        uri: url.absoluteString,
+        payload: payload,
+        password: password
+      )
+      request = URLRequest(url: url)
+      request.httpMethod = "POST"
+      request.httpBody = Data(payload.utf8)
+      request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+      request.setValue("application/json, text/plain;q=0.1", forHTTPHeaderField: "Accept")
+      request.setValue(authHeader, forHTTPHeaderField: "Authorization")
+    } else {
+      var components = URLComponents()
+      components.scheme = "http"
+      components.host = host
+      components.path = "/api/setData"
+      components.queryItems = [
+        URLQueryItem(name: "path", value: endpoint.path), URLQueryItem(name: "role", value: role),
+        URLQueryItem(name: "value", value: valueJSON),
+        URLQueryItem(name: "_nocache", value: String(Int64(Date().timeIntervalSince1970 * 1000))),
+      ]
+      guard let url = components.url else { return }
+      request = URLRequest(url: url)
+      request.httpMethod = "GET"
+    }
+    if let timeout { request.timeoutInterval = timeout }
+
+    let (data, response) = try await session.data(for: request)
+    if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+      let body = String(data: data, encoding: .utf8) ?? ""
+      if http.statusCode == 401 || http.statusCode == 403 {
+        Logger.network.notice(
+          "setData authentication required on [\(endpoint.path)]: HTTP \(http.statusCode)"
+        )
+        throw AmbeoClientError.authenticationRequired
       }
+      Logger.network.error("setData error on [\(endpoint.path)]: HTTP \(http.statusCode): \(body)")
+      throw AmbeoClientError.httpError(statusCode: http.statusCode)
+    }
+
+    applyLocalWrite(endpoint, responseData: data, valueJSON: valueJSON)
+  }
+
+  private func applyLocalWrite<E: AmbeoEndpointProtocol>(
+    _ endpoint: E,
+    responseData: Data,
+    valueJSON: String
+  ) {
+    var updatedValue: E.Payload? = nil
+    if let single = try? decoder.decode(AmbeoEntry<E>.self, from: responseData),
+      let v = single.value
+    {
+      updatedValue = v
+    } else if let container = try? decoder.decode(
+      AmbeoValueContainer<E.Payload>.self,
+      from: Data(valueJSON.utf8)
+    ) {
+      updatedValue = container.decodedValue
+    }
+
+    if let v = updatedValue {
+      updateState(path: endpoint.path, newValue: v)
+      expectedEchoValues[endpoint.path, default: []].insert(echoToken(v))
     }
   }
 

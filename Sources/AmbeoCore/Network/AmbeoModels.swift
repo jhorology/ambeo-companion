@@ -128,6 +128,7 @@ public struct AmbeoState: Equatable, Sendable {
   public var isNightMode: Bool = false
   public var isVoiceEnhancement: Bool = false
   public var isEcoMode: Bool = false
+  public var maxIdleTime: Int? = nil
   public var audioFormat: AmbeoAudioFormat? = nil
   public var ledBarBrightness: Int = 100
   public var codecLedBrightness: Int = 100
@@ -144,6 +145,7 @@ public struct AmbeoState: Equatable, Sendable {
     isNightMode: Bool = false,
     isVoiceEnhancement: Bool = false,
     isEcoMode: Bool = false,
+    maxIdleTime: Int? = nil,
     audioFormat: AmbeoAudioFormat? = nil,
     ledBarBrightness: Int = 100,
     codecLedBrightness: Int = 100,
@@ -159,6 +161,7 @@ public struct AmbeoState: Equatable, Sendable {
     self.isNightMode = isNightMode
     self.isVoiceEnhancement = isVoiceEnhancement
     self.isEcoMode = isEcoMode
+    self.maxIdleTime = maxIdleTime
     self.audioFormat = audioFormat
     self.ledBarBrightness = ledBarBrightness
     self.codecLedBrightness = codecLedBrightness
