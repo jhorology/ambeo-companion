@@ -15,7 +15,7 @@ It resolves volume adjustment limitations in macOS eARC / HDMI passthrough setup
 - **macOS-Native HUD / OSD (On-Screen Display)**:
   - Displays a clean HUD resembling the native macOS volume indicator whenever volume or sound modes are changed.
   - Detects external adjustments made via the physical remote, hardware buttons, or Web UI in real time using long polling, immediately reflecting them on the OSD.
-  - Graphically displays front-LED-style AMBEO logo, Night Mode (purple LED matching the physical unit), Voice Enhancement, and Eco Mode.
+  - Shows the AMBEO level beside the name. The Atmos, Night, Voice, and Eco badges have a white outline when off and a colored fill when on.
   - Smoothly tracks the active screen in multi-monitor setups with fluid fade animations.
 - **Atmos Boost (Automatic Dolby Atmos Volume Compensation)**:
   - Automatically boosts playback volume by a configurable amount (0–40%) during Dolby Atmos playback, eliminating noticeable volume drops when switching between Dolby Atmos (Spatial Audio) and stereo PCM tracks in mixed playlists.

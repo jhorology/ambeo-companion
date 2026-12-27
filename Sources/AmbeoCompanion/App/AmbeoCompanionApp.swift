@@ -61,17 +61,6 @@ import SwiftUI
     revertToAccessory(closing: win)
   }
 
-  private static func presetIcon(_ preset: String) -> String {
-    switch preset {
-    case "adaptive": return "wand.and.stars"
-    case "music": return "music.note"
-    case "movie": return "film"
-    case "news": return "newspaper"
-    case "sports": return "sportscourt"
-    default: return "slider.horizontal.3"  // neutral
-    }
-  }
-
   private static func ambeoLevelIcon(_ level: String) -> String {
     switch level {
     case "light": return "speaker.wave.1"
@@ -93,9 +82,10 @@ import SwiftUI
               )
             ) {
               ForEach(AmbeoEndpoint.Audio.Preset.allPresets, id: \.self) { preset in
-                Label(L10n.Soundbar.presetName(preset), systemImage: Self.presetIcon(preset)).tag(
-                  preset
-                )
+                Label(
+                  L10n.Soundbar.presetName(preset),
+                  systemImage: PresetIcon.systemName(for: preset)
+                ).tag(preset)
               }
             }.pickerStyle(.inline).labelsHidden()
           }

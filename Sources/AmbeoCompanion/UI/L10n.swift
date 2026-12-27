@@ -201,6 +201,7 @@ enum L10n {
     static var night: String { tr("overlay.night") }
     static var voice: String { tr("overlay.voice") }
     static var eco: String { tr("overlay.eco") }
+    static var on: String { tr("overlay.on") }
     static var off: String { tr("overlay.off") }
     static var muted: String { tr("overlay.muted") }
     static var allLeds: String { tr("overlay.allLeds") }

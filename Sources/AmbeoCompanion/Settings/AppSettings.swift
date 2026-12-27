@@ -47,7 +47,7 @@ struct AppSettings: Codable, Equatable, Sendable {
   var stealthRewindEnabled: Bool = false
   var stealthRewindDelayMs: Int = 250
   var atmosBoostAmount: Double = 0
-  var overlayPosition: OverlayPosition = .center
+  var overlayPosition: OverlayPosition = .topCenter
   var language: AppLanguage = .system
 
   enum CodingKeys: String, CodingKey {

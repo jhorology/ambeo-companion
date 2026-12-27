@@ -164,6 +164,7 @@
 "overlay.night" = "ナイト";
 "overlay.voice" = "ボイス";
 "overlay.eco" = "エコ";
+"overlay.on" = "オン";
 "overlay.off" = "オフ";
 "overlay.muted" = "消音";
 "overlay.allLeds" = "全LED";

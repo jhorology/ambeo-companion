@@ -164,6 +164,7 @@
 "overlay.night" = "Night";
 "overlay.voice" = "Voice";
 "overlay.eco" = "Eco";
+"overlay.on" = "On";
 "overlay.off" = "Off";
 "overlay.muted" = "Muted";
 "overlay.allLeds" = "ALL LEDS";

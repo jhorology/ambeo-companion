@@ -21,117 +21,99 @@ import SwiftUI
 @MainActor final class VolumeOverlayManager {
   private var panel: NSPanel?
   let state = VolumeOverlayState()
-  var position: OverlayPosition = .center
+  var position: OverlayPosition = .topCenter
 
-  /// Gap between the visible card and the menu bar / screen edge for the top positions.
-  private static let edgeInset: CGFloat = 12
-  /// Transparent margin around the card so Liquid Glass bleed (42pt) and elevation shadow
-  /// render without clipping at the borderless window bounds.
-  static let shadowMargin: CGFloat = 44
-
-  private static var effectiveShadowMargin: CGFloat {
-    if #available(macOS 26.0, *) { return shadowMargin }
-    return 0
-  }
-
+  static let shadowMargin: CGFloat = 40
+  static let cardSize = CGSize(width: 308, height: 66)
   private var dismissTask: Task<Void, Never>?
+  private var presentation = 0
 
-  /// Applies `update` to the current overlay state, then presents it.
-  /// Fields the closure does not touch keep their previous values.
   func show(_ update: (VolumeOverlayState) -> Void = { _ in }) {
     update(state)
-
     if panel == nil { createPanel() }
     guard let panel else { return }
 
-    fitPanelToContent()
-    updatePanelPosition()
-    hostingView?.applyGlassTranslucency()
-
-    // Cancel existing dismissal task
     dismissTask?.cancel()
-
-    // Standard macOS OSD fluid entrance (fade-in)
-    if !panel.isVisible || panel.alphaValue < 0.05 {
-      panel.alphaValue = 0.0
-      panel.orderFront(nil)
-      NSAnimationContext.runAnimationGroup { context in
-        context.duration = 0.12
-        context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        panel.animator().alphaValue = 1.0
-      }
-    } else if panel.alphaValue < 1.0 {
-      NSAnimationContext.runAnimationGroup { context in
-        context.duration = 0.08
-        context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        panel.animator().alphaValue = 1.0
-      }
-    }
-
-    // Standard macOS OSD smooth exit: gentle fade-out after 1.8s hold
-    dismissTask = Task { [weak self] in
-      try? await Task.sleep(for: .milliseconds(1800))
-      guard !Task.isCancelled else { return }
-      guard let self, let p = self.panel else { return }
-
-      NSAnimationContext.runAnimationGroup(
-        { context in
-          context.duration = 0.35
-          context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-          p.animator().alphaValue = 0.0
-        },
-        completionHandler: {
-          MainActor.assumeIsolated { if p.alphaValue == 0.0 { p.orderOut(nil) } }
-        }
+    presentation += 1
+    let current = presentation
+    let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    let origin = panelOrigin(for: panel)
+    let entering = !panel.isVisible
+    if entering {
+      panel.alphaValue = reduceMotion ? 1 : 0
+      panel.setFrameOrigin(
+        CGPoint(x: origin.x, y: origin.y + (reduceMotion || position == .center ? 0 : 6))
       )
+      panel.orderFront(nil)
+    }
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = reduceMotion ? 0 : (entering ? 0.18 : 0.08)
+      context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+      if entering {
+        panel.animator().setFrame(NSRect(origin: origin, size: panel.frame.size), display: true)
+      } else {
+        panel.setFrameOrigin(origin)
+      }
+      panel.animator().alphaValue = 1
+    }
+
+    dismissTask = Task { [weak self] in
+      do { try await Task.sleep(for: .milliseconds(1500)) } catch { return }
+      guard let self, let panel = self.panel else { return }
+      NSAnimationContext.runAnimationGroup { context in
+        context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.22
+        context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+        panel.animator().alphaValue = 0
+      } completionHandler: { [weak self] in
+        MainActor.assumeIsolated {
+          // A key repeat during the fade starts a new presentation.
+          guard self?.presentation == current else { return }
+          self?.panel?.orderOut(nil)
+        }
+      }
     }
   }
 
-  private func updatePanelPosition() {
-    guard let panel else { return }
-    let mouseLoc = NSEvent.mouseLocation
-    let screen =
-      NSScreen.screens.first(where: { NSMouseInRect(mouseLoc, $0.frame, false) }) ?? NSScreen.main
-    guard let screen else { return }
-    let sf = screen.visibleFrame
-    let pf = panel.frame
-    // The panel carries a transparent shadow/bleed margin; align the visible card, not the window.
-    let margin = Self.effectiveShadowMargin
-    let inset = Self.edgeInset
-    let topY = sf.maxY - inset - pf.height + margin
-    let origin: NSPoint
+  private func panelOrigin(for panel: NSPanel) -> NSPoint {
+    let mouse = NSEvent.mouseLocation
+    guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) }) ?? NSScreen.main
+    else { return panel.frame.origin }
+    var visible = screen.visibleFrame
+    visible.size.height =
+      min(visible.maxY, screen.frame.maxY - screen.safeAreaInsets.top) - visible.minY
+    return Self.origin(
+      for: position,
+      in: visible,
+      screenTop: screen.frame.maxY,
+      panelSize: panel.frame.size
+    )
+  }
+
+  static func origin(
+    for position: OverlayPosition,
+    in visible: CGRect,
+    screenTop: CGFloat,
+    panelSize: CGSize
+  ) -> CGPoint {
+    // Anchor the visible glass edge, leaving space inside the window for its shadow.
+    let inset: CGFloat = 10
+    let centerX = visible.midX - panelSize.width / 2
+    // Keep the same distance from the display edge when the menu bar auto-hides.
+    let topEdge = min(screenTop - 40, visible.maxY - inset)
+    let top = topEdge - panelSize.height + shadowMargin
     switch position {
-    case .center: origin = NSPoint(x: sf.midX - pf.width / 2, y: sf.midY - pf.height / 2)
-    case .topCenter: origin = NSPoint(x: sf.midX - pf.width / 2, y: topY)
-    case .topRight: origin = NSPoint(x: sf.maxX - inset - pf.width + margin, y: topY)
+    case .center: return CGPoint(x: centerX, y: visible.midY - panelSize.height / 2)
+    case .topCenter: return CGPoint(x: centerX, y: top)
+    case .topRight: return CGPoint(x: visible.maxX - inset - panelSize.width + shadowMargin, y: top)
     }
-    panel.setFrameOrigin(origin)
-  }
-
-  /// Corner radius shared by the Liquid Glass platter and the pre-Tahoe fallback card.
-  static let cornerRadius: CGFloat = 22
-
-  private var hostingView: OverlayHostingView?
-
-  /// Sizes the panel to the SwiftUI content (including its transparent shadow/bleed margin on
-  /// macOS 26+) so the Liquid Glass platter and its elevation shadow never clip.
-  private func fitPanelToContent() {
-    guard let panel, let hostingView else { return }
-    hostingView.layoutSubtreeIfNeeded()
-    let fitting = hostingView.fittingSize
-    guard fitting.width > 0, fitting.height > 0 else { return }
-    guard panel.frame.size != fitting else { return }
-    panel.setContentSize(fitting)
-    panel.invalidateShadow()
   }
 
   private func createPanel() {
-    let hosting = OverlayHostingView(rootView: VolumeOverlayView(state: state))
+    let hosting = NSHostingView(rootView: VolumeOverlayView(state: state))
     hosting.sizingOptions = [.intrinsicContentSize]
-    hostingView = hosting
     let initialSize = hosting.fittingSize
 
-    let panel = OverlayGlassPanel(
+    let panel = NSPanel(
       contentRect: NSRect(origin: .zero, size: initialSize),
       styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered,
@@ -140,11 +122,9 @@ import SwiftUI
     panel.level = .popUpMenu
     panel.backgroundColor = .clear
     panel.isOpaque = false
-    // Native macOS OSDs maintain a consistent appearance across Light and Dark modes while
-    // refracting the screen behind them via WindowServer-aware backdrops.
     panel.appearance = NSAppearance(named: .darkAqua)
-    // macOS 26+ draws its own Liquid Glass elevation shadow inside the transparent margin.
-    if #available(macOS 26.0, *) { panel.hasShadow = false } else { panel.hasShadow = true }
+    panel.hasShadow = false
+    panel.animationBehavior = .none
     panel.ignoresMouseEvents = true
     panel.isReleasedWhenClosed = false
     panel.hidesOnDeactivate = false
@@ -153,436 +133,224 @@ import SwiftUI
     panel.contentView = hosting
 
     self.panel = panel
-    updatePanelPosition()
   }
 }
 
-// MARK: - Active-appearance non-activating panel
-
-/// Mirrors `SystemBannerUI.SystemBannerWindow`: a `.nonactivatingPanel` that never steals focus
-/// from the active app, but reports active/key appearance to AppKit so Liquid Glass (`SDFLayer` /
-/// `CABackdropLayer`) enables WindowServer backdrop refraction (`windowServerAware = 1`), full
-/// 3D edge lensing curvature, and directional specular rim highlights.
-private final class OverlayGlassPanel: NSPanel {
-  override var canBecomeKey: Bool { true }
-  @objc func hasKeyAppearance() -> Bool { true }
-  @objc func _hasKeyAppearance() -> Bool { true }
-  @objc func _hasActiveAppearance() -> Bool { true }
-  @objc func _hasActiveControls() -> Bool { true }
-}
-
-/// Tunes the `CABackdropLayer`'s `glassBackground` filter in `.darkAqua` so the OSD platter has
-/// slightly higher translucency while preserving full 3D refraction, specular rim highlights, and
-/// elevation shadow.
-private final class OverlayHostingView: NSHostingView<VolumeOverlayView> {
-  private static let darkenOpacity: Double = 0.55
-  private static let maxLuma: Double = 0.60
-  private static let blurRadius: Double = 3.5
-
-  override func layout() {
-    super.layout()
-    applyGlassTranslucency()
-    DispatchQueue.main.async { [weak self] in self?.applyGlassTranslucency() }
-  }
-
-  func applyGlassTranslucency() {
-    guard #available(macOS 26.0, *), let root = self.layer else { return }
-    Self.tuneGlassBackdrop(in: root)
-  }
-
-  private static func tuneGlassBackdrop(in layer: CALayer) {
-    if String(describing: type(of: layer)) == "CABackdropLayer",
-      let filters = layer.filters as? [NSObject]
-    {
-      var changed = false
-      for filter in filters where filter.value(forKey: "name") as? String == "glassBackground" {
-        if (filter.value(forKey: "inputBlurFillDarkenOpacity") as? Double) != darkenOpacity {
-          filter.setValue(darkenOpacity, forKey: "inputBlurFillDarkenOpacity")
-          filter.setValue(maxLuma, forKey: "inputFaceColorMatrixMaxLuma")
-          filter.setValue(maxLuma, forKey: "inputFaceColorMatrixMaxLumaSDR")
-          filter.setValue(blurRadius, forKey: "inputBlurRadius")
-          changed = true
-        }
-      }
-      if changed { layer.filters = filters }
-    }
-    for sublayer in layer.sublayers ?? [] { tuneGlassBackdrop(in: sublayer) }
-  }
-}
-
-// MARK: - Background
-
-/// On macOS 26+ applies the native Liquid Glass platter directly in the SwiftUI render tree
-/// (avoiding nested `NSHostingView`/`CAPortalLayer` vibrancy conflicts with inner glass pills)
-/// and pads by `shadowMargin` so the 42pt ambient bleed and elevation shadow are unclipped.
-private struct OverlayGlassBackground: ViewModifier {
-  let cornerRadius: CGFloat
-
-  func body(content: Content) -> some View {
-    let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-    if #available(macOS 26.0, *) {
-      content.glassEffect(.regular, in: shape).padding(VolumeOverlayManager.shadowMargin)
-    } else {
-      content.background {
-        shape.fill(.ultraThinMaterial).overlay {
-          shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
-        }.shadow(color: .black.opacity(0.25), radius: 16, x: 0, y: 8)
-      }
-    }
-  }
-}
-
-/// Groups the status pills so their glass capsules render and blend as one Liquid Glass layer.
-private struct StatusPillRow<Content: View>: View {
-  @ViewBuilder var content: Content
-
-  var body: some View {
-    if #available(macOS 26.0, *) {
-      GlassEffectContainer(spacing: 6) { HStack(spacing: 6) { content } }
-    } else {
-      HStack(spacing: 6) { content }
-    }
-  }
-}
-
-/// Untinted glass capsule on macOS 26+, translucent fill on older systems.
-private struct StatusPillBackground: ViewModifier {
-  func body(content: Content) -> some View {
-    if #available(macOS 26.0, *) {
-      content.glassEffect(.regular, in: .capsule)
-    } else {
-      content.background { Capsule().fill(Color.white.opacity(0.06)) }
-    }
-  }
-}
-
-// MARK: - SwiftUI View
-
-struct VolumeOverlayView: View {
-  var state: VolumeOverlayState
-
-  private let ledCyan = Color(red: 0.15, green: 0.78, blue: 1.0)
-  private let ledPurple = Color(red: 0.75, green: 0.35, blue: 1.0)
-
-  @State private var flashIntensity: Double = 1.0
-
-  /// Opaque (`opacity = 1.0`) accent color for the slider bar, ATMOS badge, and preset label.
-  private var activeLedColor: Color {
-    if state.isNightMode {
-      return ledPurple
-    } else if state.isVoiceEnhancement {
-      return ledCyan
-    } else {
-      return .white
-    }
-  }
-
-  /// Opaque (`opacity = 1.0`) color for the `AMBΞO` logo that expresses AMBEO Level
-  /// (`off` / `light` / `standard` / `boost`) via saturation and brightness instead of alpha.
-  private var ambeoLogoColor: Color {
-    guard state.isAmbeoMode else { return Color(white: 0.38) }
-    let saturationScale: Double
-    let brightnessScale: Double
-    switch state.ambeoLevel.lowercased() {
-    case "light":
-      saturationScale = 0.42
-      brightnessScale = 0.65
-    case "boost":
-      saturationScale = 1.0
-      brightnessScale = 1.0
-    default:
-      saturationScale = 0.72
-      brightnessScale = 0.84
-    }
-    let s = saturationScale * flashIntensity
-    let b = max(0.38, brightnessScale * flashIntensity)
-    if state.isNightMode {
-      return Color(hue: 0.76, saturation: 0.85 * s, brightness: b)
-    } else if state.isVoiceEnhancement {
-      return Color(hue: 0.54, saturation: 0.88 * s, brightness: b)
-    } else {
-      return Color(white: b)
-    }
-  }
-
-  private var logoGlowIntensity: Double {
-    guard state.isAmbeoMode else { return 0.0 }
-    let base: Double
-    switch state.ambeoLevel.lowercased() {
-    case "light": base = 0.45
-    case "boost": base = 1.0
-    default: base = 0.75
-    }
-    return base * flashIntensity
-  }
-
-  private var flashCount: Int {
-    switch state.ambeoLevel.lowercased() {
+extension VolumeOverlayState {
+  /// The front LED flashes once per illuminated level bar.
+  var ambeoLevelCount: Int {
+    guard isAmbeoMode else { return 0 }
+    switch ambeoLevel.lowercased() {
     case "light": return 1
     case "boost": return 3
     default: return 2
     }
   }
 
+  var gaugeProgress: Double {
+    if let ledOverlay { return Double(min(100, max(0, ledOverlay.brightness))) / 100 }
+    return isMuted ? 0 : min(1, max(0, volume))
+  }
+
+  var gaugeValueText: String {
+    if let ledOverlay, ledOverlay.brightness <= 0 { return L10n.Overlay.off }
+    if ledOverlay == nil && isMuted { return L10n.Overlay.muted }
+    return "\(Int((gaugeProgress * 100).rounded()))%"
+  }
+}
+
+struct VolumeOverlayView: View {
+  var state: VolumeOverlayState
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.accessibilityDimFlashingLights) private var dimFlashingLights
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+  @Environment(\.colorSchemeContrast) private var contrast
+
+  private var highContrast: Bool { contrast == .increased }
+
   var body: some View {
-    VStack(spacing: 8) {
-      // 1. AMBEO LED Brand Logo Header
-      ambeoLogoHeader
-
-      // 2. Volume or LED Brightness Slider & Icon
+    HStack(spacing: 8) {
+      Image(systemName: gaugeSymbol).font(.system(size: 21, weight: .medium)).frame(width: 34)
+        .accessibilityHidden(true)
       VStack(spacing: 6) {
-        HStack(spacing: 12) {
-          Image(systemName: iconName).font(.system(size: 20, weight: .light)).foregroundStyle(
-            .primary
-          ).frame(width: 24, height: 20)
+        header
+        gauge
+        indicators
+      }.frame(width: 214)
+    }.padding(.trailing, 12).frame(
+      width: VolumeOverlayManager.cardSize.width,
+      height: VolumeOverlayManager.cardSize.height
+    ).foregroundStyle(.white).shadow(
+      color: .black.opacity(highContrast ? 0 : 0.2),
+      radius: 1.5,
+      y: 0.5
+    ).background { backdrop }.environment(\.appearsActive, true).padding(
+      VolumeOverlayManager.shadowMargin
+    ).environment(\.colorScheme, .dark).accessibilityElement(children: .combine)
+  }
 
-          volumeGaugeWithTicks
+  @ViewBuilder private var backdrop: some View {
+    let shape = Capsule()
+    if reduceTransparency || highContrast {
+      shape.fill(Color(white: 0.13)).overlay(
+        shape.strokeBorder(.white.opacity(highContrast ? 0.8 : 0.24), lineWidth: 1)
+      ).shadow(color: .black.opacity(0.22), radius: 10, y: 4)
+    } else if #available(macOS 26, *) {
+      // Keep the glass face unobstructed. The non-key panel needs edge light and
+      // an exterior shadow, but a filled shadow caster also dims the backdrop.
+      Color.clear.glassEffect(.regular, in: shape).overlay {
+        // Bright grazing reflections taper off at the ends of the capsule.
+        // Keep the soft inner reflection separate from the hairline rim.
+        let light = LinearGradient(
+          colors: [.white, .white.opacity(0.08), .clear, .white.opacity(0.08), .white],
+          startPoint: .top,
+          endPoint: .bottom
+        )
+        ZStack {
+          shape.strokeBorder(light, lineWidth: 0.75).opacity(0.4)
+          shape.strokeBorder(light, lineWidth: 3).blur(radius: 2).opacity(0.12)
+        }.blendMode(.plusLighter)
+      }.background {
+        shape.fill(.black).shadow(color: .black.opacity(0.06), radius: 10, y: 4).padding(
+          VolumeOverlayManager.shadowMargin
+        ).mask {
+          Rectangle().overlay {
+            shape.padding(VolumeOverlayManager.shadowMargin).blendMode(.destinationOut)
+          }.compositingGroup()
+        }.padding(-VolumeOverlayManager.shadowMargin)
+      }
+    } else {
+      shape.fill(.ultraThinMaterial).overlay(shape.strokeBorder(.white.opacity(0.18), lineWidth: 1))
+        .shadow(color: .black.opacity(0.22), radius: 10, y: 4)
+    }
+  }
 
-          Text(gaugeValueText).font(.system(size: 13, weight: .semibold, design: .rounded))
-            .monospacedDigit().foregroundStyle(isGaugeOff ? .secondary : .primary).frame(
-              width: 44,
-              alignment: .trailing
-            )
+  private var header: some View {
+    HStack(spacing: 6) {
+      if let led = state.ledOverlay {
+        Text(led.title)
+      } else {
+        ambeoTitle
+        if let preset = state.audioPreset {
+          HStack(spacing: 3) {
+            Image(systemName: PresetIcon.systemName(for: preset)).accessibilityHidden(true)
+            Text(L10n.Soundbar.presetName(preset)).fontWeight(.regular).minimumScaleFactor(0.85)
+          }
         }
       }
-
-      // 3. Status Badges Grid
-      StatusPillRow {
-        statusPill(
-          icon: "moon.fill",
-          title: L10n.Overlay.night,
-          isActive: state.isNightMode,
-          activeColor: ledPurple
-        )
-
-        statusPill(
-          icon: "waveform.and.person.filled",
-          title: L10n.Overlay.voice,
-          isActive: state.isVoiceEnhancement,
-          activeColor: .cyan
-        )
-
-        statusPill(
-          icon: "leaf.fill",
-          title: L10n.Overlay.eco,
-          isActive: state.isEcoMode,
-          activeColor: .green
-        )
-      }
-    }.padding(.vertical, 11).padding(.horizontal, 20).frame(width: 320).modifier(
-      OverlayGlassBackground(cornerRadius: VolumeOverlayManager.cornerRadius)
-    ).environment(\.colorScheme, .dark).animation(.smooth(duration: 0.25), value: state.isNightMode)
-      .animation(.smooth(duration: 0.25), value: state.isAmbeoMode).animation(
-        .smooth(duration: 0.15),
-        value: state.volume
-      ).animation(.smooth(duration: 0.15), value: state.isMuted).onChange(of: state.ambeoLevel) {
-        _,
-        _ in triggerFlashAnimation()
-      }.onChange(of: state.isAmbeoMode) { _, isAmbeo in if isAmbeo { triggerFlashAnimation() } }
-  }
-
-  private func triggerFlashAnimation() {
-    guard state.isAmbeoMode else { return }
-    let count = flashCount
-    Task { @MainActor in
-      for _ in 0..<count {
-        withAnimation(.easeOut(duration: 0.1)) { flashIntensity = 0.45 }
-        try? await Task.sleep(for: .milliseconds(110))
-        withAnimation(.easeIn(duration: 0.12)) { flashIntensity = 1.0 }
-        try? await Task.sleep(for: .milliseconds(130))
-      }
-    }
-  }
-
-  // MARK: - Volume Gauge with Ticks
-
-  private var gaugeProgress: Double {
-    if let led = state.ledOverlay { return max(0.0, min(1.0, Double(led.brightness) / 100.0)) }
-    return state.isMuted ? 0.0 : max(0.0, min(1.0, state.volume))
-  }
-
-  private var isGaugeOff: Bool {
-    if let led = state.ledOverlay { return led.brightness <= 0 }
-    return state.isMuted
-  }
-
-  private var gaugeValueText: String {
-    if let led = state.ledOverlay {
-      return led.brightness <= 0 ? L10n.Overlay.off : "\(led.brightness)%"
-    }
-    return state.isMuted ? L10n.Overlay.muted : "\(Int(state.volume * 100))%"
-  }
-
-  private var volumeGaugeWithTicks: some View {
-    GeometryReader { geo in
-      let width = geo.size.width
-      let height: CGFloat = 6
-      let progress = gaugeProgress
-
-      ZStack(alignment: .leading) {
-        // Track Background
-        Capsule().fill(Color.white.opacity(0.12)).frame(height: height)
-
-        // Progress Fill
-        Capsule().fill(activeLedColor).frame(width: max(0, width * progress), height: height)
-          .shadow(color: isGaugeOff ? .clear : activeLedColor.opacity(0.4), radius: 3, x: 0, y: 0)
-
-        // Tick marks (every 25%: 0%, 25%, 50%, 75%, 100%)
-        HStack {
-          ForEach(0...4, id: \.self) { i in
-            if i > 0 { Spacer() }
-            Rectangle().fill(Color.white.opacity(0.35)).frame(width: 1, height: height + 4)
-          }
-        }.allowsHitTesting(false)
-      }.frame(height: geo.size.height, alignment: .center)
-    }.frame(height: 12)
-  }
-
-  // MARK: - AMBEO LED Logo
-
-  private var ambeoLogoHeader: some View {
-    HStack(alignment: .center, spacing: 10) {
-      // Left side: AMBEO logo & optional DOLBY ATMOS
-      HStack(alignment: .center, spacing: 10) {
-        // Product LED-style AMBEO text with opaque saturation/brightness modulation and flash
-        Text(verbatim: "AMBΞO").font(.system(size: 17, weight: .heavy, design: .default)).tracking(
-          3.5
-        ).foregroundStyle(ambeoLogoColor).shadow(
-          color: state.isAmbeoMode ? ambeoLogoColor.opacity(0.9 * logoGlowIntensity) : .clear,
-          radius: 6,
-          x: 0,
-          y: 0
-        ).shadow(
-          color: state.isAmbeoMode ? ambeoLogoColor.opacity(0.4 * logoGlowIntensity) : .clear,
-          radius: 14,
-          x: 0,
-          y: 0
-        )
-
-        if state.isAtmos { dolbyAtmosBadge.transition(.opacity) }
-      }
-
       Spacer(minLength: 0)
+      Text(state.gaugeValueText).monospacedDigit().fixedSize()
+    }.font(.system(size: 11, weight: .semibold)).lineLimit(1).frame(height: 16)
+  }
 
-      // Right side: LED target badge (when previewing LED brightness) or Preset
-      if let led = state.ledOverlay {
-        HStack(spacing: 4) {
-          Image(systemName: "light.max").font(.system(size: 10, weight: .bold))
-          Text(led.title).font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(0.8)
-        }.foregroundStyle(activeLedColor).shadow(
-          color: activeLedColor.opacity(0.8),
-          radius: 5,
-          x: 0,
-          y: 0
-        ).shadow(color: activeLedColor.opacity(0.35), radius: 10, x: 0, y: 0)
-      } else if let preset = state.audioPreset {
-        HStack(spacing: 4) {
-          Image(systemName: presetIcon(preset.lowercased())).font(.system(size: 10, weight: .bold))
-          Text(L10n.Soundbar.presetName(preset).uppercased()).font(
-            .system(size: 10, weight: .heavy, design: .rounded)
-          ).tracking(0.8)
-        }.foregroundStyle(activeLedColor).shadow(
-          color: activeLedColor.opacity(0.8),
-          radius: 5,
-          x: 0,
-          y: 0
-        ).shadow(color: activeLedColor.opacity(0.35), radius: 10, x: 0, y: 0)
+  private var indicators: some View {
+    HStack(spacing: 4) {
+      indicator("ATMOS", active: state.isAtmos, tint: .orange) { dolbyDoubleDIcon }
+      indicator(
+        L10n.Overlay.night,
+        active: state.isNightMode,
+        tint: Color(red: 0.86, green: 0.67, blue: 1)
+      ) { Image(systemName: "moon.fill") }
+      indicator(L10n.Overlay.voice, active: state.isVoiceEnhancement, tint: .cyan) {
+        Image(systemName: "waveform.and.person.filled")
       }
-    }
+      indicator(L10n.Overlay.eco, active: state.isEcoMode, tint: .green) {
+        Image(systemName: "leaf.fill")
+      }
+    }.frame(height: 16)
   }
 
-  // Custom Dolby Double-D icon + ATMOS text
-  private var dolbyAtmosBadge: some View {
-    HStack(spacing: 4.5) {
-      dolbyDoubleDIcon
-      Text(verbatim: "ATMOS").font(.system(size: 10, weight: .heavy, design: .rounded)).tracking(
-        0.8
-      )
-    }.foregroundStyle(activeLedColor).shadow(
-      color: activeLedColor.opacity(0.8),
-      radius: 5,
-      x: 0,
-      y: 0
-    ).shadow(color: activeLedColor.opacity(0.35), radius: 10, x: 0, y: 0)
-  }
-
-  /// Official-style Dolby logo (two D shapes facing each other: Dᗡ)
   private var dolbyDoubleDIcon: some View {
-    HStack(spacing: 1.5) {
-      // Left D (standard D: flat back on left, curved belly on right facing inward)
-      Rectangle().fill(activeLedColor).frame(width: 5, height: 9).clipShape(
-        UnevenRoundedRectangle(
-          topLeadingRadius: 0,
-          bottomLeadingRadius: 0,
-          bottomTrailingRadius: 3.5,
-          topTrailingRadius: 3.5
-        )
-      ).overlay {
-        // Hollow cut inside left D
-        UnevenRoundedRectangle(
-          topLeadingRadius: 0,
-          bottomLeadingRadius: 0,
-          bottomTrailingRadius: 2,
-          topTrailingRadius: 2
-        ).stroke(Color.black.opacity(0.6), lineWidth: 1.2)
-      }
-
-      // Right D (mirrored D: curved belly on left facing inward, flat back on right)
-      Rectangle().fill(activeLedColor).frame(width: 5, height: 9).clipShape(
-        UnevenRoundedRectangle(
-          topLeadingRadius: 3.5,
-          bottomLeadingRadius: 3.5,
-          bottomTrailingRadius: 0,
-          topTrailingRadius: 0
-        )
-      ).overlay {
-        // Hollow cut inside right D
-        UnevenRoundedRectangle(
-          topLeadingRadius: 2,
-          bottomLeadingRadius: 2,
-          bottomTrailingRadius: 0,
-          topTrailingRadius: 0
-        ).stroke(Color.black.opacity(0.6), lineWidth: 1.2)
-      }
+    let half = UnevenRoundedRectangle(bottomTrailingRadius: 3.5, topTrailingRadius: 3.5).frame(
+      width: 5,
+      height: 8
+    )
+    return HStack(spacing: 1) {
+      half
+      half.scaleEffect(x: -1, y: 1)
     }
   }
 
-  private func presetIcon(_ preset: String) -> String {
-    switch preset {
-    case "adaptive": return "wand.and.stars"
-    case "music": return "music.note"
-    case "movie": return "film"
-    case "news": return "newspaper"
-    case "sports": return "sportscourt"
-    default: return "slider.horizontal.3"
-    }
-  }
-
-  // MARK: - Status Pill Helper
-
-  private func statusPill(
-    icon: String,
-    title: String,
-    isActive: Bool,
-    activeColor: Color
+  private func indicator(
+    _ title: String,
+    active: Bool,
+    tint: Color,
+    @ViewBuilder icon: () -> some View
   ) -> some View {
-    HStack(spacing: 3.5) {
-      Image(systemName: icon).font(.system(size: 9, weight: .bold))
-      Text(title).font(.system(size: 9, weight: .semibold, design: .rounded))
-    }.padding(.horizontal, 6).padding(.vertical, 4).foregroundStyle(
-      isActive ? activeColor : Color.secondary.opacity(0.6)
-    ).modifier(StatusPillBackground())
+    HStack(spacing: 3) {
+      icon()
+      Text(title)
+    }.font(.system(size: 9, weight: .bold)).fixedSize().padding(.horizontal, 5).frame(height: 16)
+      .foregroundStyle(active ? Color.black : .white).background {
+        if active {
+          Capsule().fill(highContrast ? Color.white : tint)
+        } else {
+          Capsule().strokeBorder(
+            .white.opacity(highContrast ? 1 : 0.78),
+            lineWidth: highContrast ? 1 : 0.75
+          )
+        }
+      }.accessibilityElement(children: .ignore).accessibilityLabel(title).accessibilityValue(
+        active ? L10n.Overlay.on : L10n.Overlay.off
+      )
   }
 
-  private var iconName: String {
-    if let led = state.ledOverlay {
-      if led.brightness <= 0 { return "sun.min" }
-      if led.brightness < 50 { return "sun.max" }
-      return "sun.max.fill"
-    }
-    if state.isMuted || state.volume < 0.005 { return "speaker.slash.fill" }
-    if state.volume < 0.34 { return "speaker.wave.1.fill" }
-    if state.volume < 0.67 { return "speaker.wave.2.fill" }
+  @KeyframeTrackContentBuilder<Double> nonisolated private static var logoFlash:
+    some KeyframeTrackContent<Double>
+  {
+    LinearKeyframe(0.45, duration: 0.10, timingCurve: .easeOut)
+    LinearKeyframe(0.45, duration: 0.01)
+    LinearKeyframe(1.0, duration: 0.12, timingCurve: .easeIn)
+    LinearKeyframe(1.0, duration: 0.01)
+  }
+
+  private var ambeoTitle: some View {
+    let level = state.ambeoLevel.lowercased()
+    let count = state.ambeoLevelCount
+    let suppressFlashes = reduceMotion || dimFlashingLights
+    return HStack(spacing: 3) {
+      Text(verbatim: "AMBΞO").keyframeAnimator(initialValue: 1.0, trigger: count) {
+        logo,
+        intensity in
+        logo.opacity(suppressFlashes ? 1 : intensity)
+      } keyframes: { _ in
+        MoveKeyframe(1.0)
+        if count > 0 { Self.logoFlash } else { MoveKeyframe(1.0) }
+        if count > 1 { Self.logoFlash } else { MoveKeyframe(1.0) }
+        if count > 2 { Self.logoFlash } else { MoveKeyframe(1.0) }
+      }
+      HStack(alignment: .bottom, spacing: 1.5) {
+        ForEach(1...3, id: \.self) { index in
+          Capsule().frame(width: 2, height: CGFloat(2 + index * 3)).opacity(
+            index <= count ? 1 : highContrast ? 0 : 0.28
+          )
+        }
+      }
+    }.fixedSize().accessibilityElement(children: .ignore).accessibilityLabel("AMBEO")
+      .accessibilityValue(
+        state.isAmbeoMode ? L10n.Soundbar.ambeoLevelName(level) : L10n.Overlay.off
+      )
+  }
+
+  private var gaugeSymbol: String {
+    if let led = state.ledOverlay { return led.brightness <= 0 ? "sun.min.fill" : "sun.max.fill" }
+    if state.isMuted || state.gaugeProgress == 0 { return "speaker.slash.fill" }
+    if state.gaugeProgress < 0.34 { return "speaker.wave.1.fill" }
+    if state.gaugeProgress < 0.67 { return "speaker.wave.2.fill" }
     return "speaker.wave.3.fill"
+  }
+
+  private var gauge: some View {
+    GeometryReader { proxy in
+      ZStack(alignment: .leading) {
+        Color.white.opacity(highContrast ? 0.38 : 0.2)
+        Color.white.frame(width: proxy.size.width * state.gaugeProgress).animation(
+          reduceMotion ? nil : .smooth(duration: 0.12),
+          value: state.gaugeProgress
+        )
+      }.mask { HStack(spacing: 1) { ForEach(0..<16, id: \.self) { _ in Rectangle() } } }.clipShape(
+        Capsule()
+      )
+    }.frame(height: 4).accessibilityHidden(true)
   }
 }
