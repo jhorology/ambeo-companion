@@ -143,6 +143,14 @@ public enum AmbeoEndpoint {
   }
 
   public enum System {
+    public struct PowerTarget: AmbeoEndpointProtocol {
+      public typealias Payload = AmbeoPowerTarget
+      public typealias Edit = NoEdit
+      public let path = "powermanager:target"
+      public init() {}
+      public func apply(_ value: Payload, to state: inout AmbeoState) { state.powerTarget = value }
+    }
+
     public struct MaxIdleTime: AmbeoEndpointProtocol {
       public typealias Payload = Int
       public typealias Edit = NoEdit

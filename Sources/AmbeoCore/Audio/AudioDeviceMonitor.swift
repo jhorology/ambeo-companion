@@ -455,6 +455,62 @@ public final class AudioDeviceMonitor: Sendable {
     }
   }
 
+  public func isRunning(for id: AudioDeviceID) -> Bool {
+    (property(for: id, selector: kAudioDevicePropertyDeviceIsRunningSomewhere, type: UInt32.self)
+      .first ?? 0) != 0
+  }
+
+  /// Emits the current running state of the device, then again whenever audio starts or stops.
+  public func isRunningStream(for id: AudioDeviceID) -> AsyncStream<Bool> {
+    AsyncStream { continuation in
+      final class StreamContext: @unchecked Sendable {
+        weak var monitor: AudioDeviceMonitor?
+        let deviceId: AudioDeviceID
+        let continuation: AsyncStream<Bool>.Continuation
+
+        init(
+          monitor: AudioDeviceMonitor,
+          deviceId: AudioDeviceID,
+          continuation: AsyncStream<Bool>.Continuation
+        ) {
+          self.monitor = monitor
+          self.deviceId = deviceId
+          self.continuation = continuation
+        }
+      }
+
+      let context = StreamContext(monitor: self, deviceId: id, continuation: continuation)
+      let bridge = Unmanaged.passRetained(context).toOpaque()
+      nonisolated(unsafe) let safeBridge = bridge
+
+      let listener: AudioObjectPropertyListenerProc = { _, _, _, refcon in
+        guard let refcon else { return noErr }
+        let ctx = Unmanaged<StreamContext>.fromOpaque(refcon).takeUnretainedValue()
+        ctx.continuation.yield(ctx.monitor?.isRunning(for: ctx.deviceId) ?? false)
+        return noErr
+      }
+
+      let address = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyDeviceIsRunningSomewhere,
+        mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain
+      )
+
+      var mutableAddress = address
+      AudioObjectAddPropertyListener(id, &mutableAddress, listener, safeBridge)
+
+      continuation.yield(self.isRunning(for: id))
+
+      continuation.onTermination = { @Sendable _ in
+        Self.listenerTeardownQueue.async {
+          var addr = address
+          AudioObjectRemovePropertyListener(id, &addr, listener, safeBridge)
+          Unmanaged<StreamContext>.fromOpaque(safeBridge).release()
+        }
+      }
+    }
+  }
+
   public func fallback(format: AudioPhysicalFormat, for id: AudioDeviceID) {
     let streamIds = property(
       for: id,

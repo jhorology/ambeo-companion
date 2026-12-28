@@ -11,6 +11,7 @@ import SwiftUI
   var isNightMode: Bool = false
   var isVoiceEnhancement: Bool = false
   var isEcoMode: Bool = false
+  var isStandby: Bool = false
   var audioPreset: String? = nil  // "adaptive", "music", "movie", etc.
   var isAtmos: Bool = false
   var ledOverlay: LedOverlayInfo? = nil
@@ -24,7 +25,7 @@ import SwiftUI
   var position: OverlayPosition = .topCenter
 
   static let shadowMargin: CGFloat = 40
-  static let cardSize = CGSize(width: 308, height: 66)
+  static let cardSize = CGSize(width: 380, height: 66)
   private var dismissTask: Task<Void, Never>?
   private var presentation = 0
 
@@ -176,7 +177,7 @@ struct VolumeOverlayView: View {
         header
         gauge
         indicators
-      }.frame(width: 214)
+      }.frame(width: 286)
     }.padding(.trailing, 12).frame(
       width: VolumeOverlayManager.cardSize.width,
       height: VolumeOverlayManager.cardSize.height
@@ -257,6 +258,11 @@ struct VolumeOverlayView: View {
       indicator(L10n.Overlay.eco, active: state.isEcoMode, tint: .green) {
         Image(systemName: "leaf.fill")
       }
+      indicator(
+        state.isStandby ? L10n.Overlay.standby : L10n.Overlay.online,
+        active: !state.isStandby,
+        tint: .mint
+      ) { Image(systemName: "power") }
     }.frame(height: 16)
   }
 

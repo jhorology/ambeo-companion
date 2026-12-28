@@ -13,8 +13,11 @@ import Observation
   private var monitoringAudioDeviceTask: Task<Void, Never>?
   private var monitoringOutputDevicesTask: Task<Void, Never>?
   private var monitoringFormatTask: Task<Void, Never>?
+  private var monitoringRunningTask: Task<Void, Never>?
   /// Device and output stream that `monitoringFormatTask` observes.
   private var monitoredFormatSource: (device: AudioDeviceID, stream: AudioStreamID)?
+  /// Device that `monitoringRunningTask` observes.
+  private var monitoredRunningDeviceID: AudioDeviceID?
 
   // MARK: - Pure Helpers (Testable without CoreAudio hardware)
 
@@ -43,7 +46,9 @@ import Observation
     fallbackFormatID: @escaping @MainActor () -> String,
     onRecoveredUID: @escaping @MainActor (String) -> Void,
     onResetFormatObserver: @escaping @MainActor () -> Void,
-    onFormatChange: @escaping @MainActor (AudioPhysicalFormat?, AudioDevice) async -> Void
+    onFormatChange: @escaping @MainActor (AudioPhysicalFormat?, AudioDevice) async -> Void,
+    onResetRunningObserver: @escaping @MainActor () -> Void = {},
+    onRunningChange: @escaping @MainActor (Bool, AudioDevice) -> Void = { _, _ in }
   ) {
     monitoringAudioDeviceTask?.cancel()
     monitoringOutputDevicesTask?.cancel()
@@ -60,7 +65,9 @@ import Observation
         self.updateFormatMonitoringForActiveDevice(
           targetUID: targetUID(),
           onResetFormatObserver: onResetFormatObserver,
-          onFormatChange: onFormatChange
+          onFormatChange: onFormatChange,
+          onResetRunningObserver: onResetRunningObserver,
+          onRunningChange: onRunningChange
         )
       }
     }
@@ -74,7 +81,9 @@ import Observation
         self.updateFormatMonitoringForActiveDevice(
           targetUID: targetUID(),
           onResetFormatObserver: onResetFormatObserver,
-          onFormatChange: onFormatChange
+          onFormatChange: onFormatChange,
+          onResetRunningObserver: onResetRunningObserver,
+          onRunningChange: onRunningChange
         )
 
         let uid = targetUID()
@@ -88,7 +97,9 @@ import Observation
   func updateFormatMonitoringForActiveDevice(
     targetUID: String,
     onResetFormatObserver: @escaping @MainActor () -> Void,
-    onFormatChange: @escaping @MainActor (AudioPhysicalFormat?, AudioDevice) async -> Void
+    onFormatChange: @escaping @MainActor (AudioPhysicalFormat?, AudioDevice) async -> Void,
+    onResetRunningObserver: @escaping @MainActor () -> Void = {},
+    onRunningChange: @escaping @MainActor (Bool, AudioDevice) -> Void = { _, _ in }
   ) {
     let targetDevice: AudioDevice?
     if !targetUID.isEmpty {
@@ -99,6 +110,7 @@ import Observation
 
     guard let device = targetDevice else {
       stopMonitoringFormat(onResetFormatObserver: onResetFormatObserver)
+      stopMonitoringRunning(onResetRunningObserver: onResetRunningObserver)
       return
     }
 
@@ -107,6 +119,35 @@ import Observation
       onResetFormatObserver: onResetFormatObserver,
       onFormatChange: onFormatChange
     )
+    startMonitoringRunning(
+      for: device,
+      onResetRunningObserver: onResetRunningObserver,
+      onRunningChange: onRunningChange
+    )
+  }
+
+  private func startMonitoringRunning(
+    for device: AudioDevice,
+    onResetRunningObserver: @escaping @MainActor () -> Void,
+    onRunningChange: @escaping @MainActor (Bool, AudioDevice) -> Void
+  ) {
+    if monitoredRunningDeviceID == device.id, monitoringRunningTask != nil { return }
+    monitoringRunningTask?.cancel()
+    monitoredRunningDeviceID = device.id
+    onResetRunningObserver()
+    monitoringRunningTask = Task {
+      for await isRunning in AudioDeviceMonitor.shared.isRunningStream(for: device.id) {
+        guard !Task.isCancelled else { return }
+        onRunningChange(isRunning, device)
+      }
+    }
+  }
+
+  func stopMonitoringRunning(onResetRunningObserver: () -> Void) {
+    monitoringRunningTask?.cancel()
+    monitoringRunningTask = nil
+    monitoredRunningDeviceID = nil
+    onResetRunningObserver()
   }
 
   private func startMonitoringFormat(
@@ -142,12 +183,13 @@ import Observation
     onResetFormatObserver()
   }
 
-  func stopMonitoring(onResetFormatObserver: () -> Void) {
+  func stopMonitoring(onResetFormatObserver: () -> Void, onResetRunningObserver: () -> Void = {}) {
     monitoringAudioDeviceTask?.cancel()
     monitoringAudioDeviceTask = nil
     monitoringOutputDevicesTask?.cancel()
     monitoringOutputDevicesTask = nil
     stopMonitoringFormat(onResetFormatObserver: onResetFormatObserver)
+    stopMonitoringRunning(onResetRunningObserver: onResetRunningObserver)
   }
 
   func applyFallbackFormatIfNeeded(for device: AudioDevice, fallbackFormatID: String) {

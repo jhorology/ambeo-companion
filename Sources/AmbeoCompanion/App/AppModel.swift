@@ -21,6 +21,7 @@ import Observation
   let musicPlayer: any MusicPlayerControlling
 
   private(set) var atmosBoost: AtmosBoostCoordinator!
+  private(set) var autoWake: AutoWakeCoordinator!
   private(set) var stealthRewindCoordinator: StealthRewindCoordinator?
   private(set) var mediaKeyPermissions: MediaKeyPermissions
 
@@ -60,6 +61,11 @@ import Observation
           from: oldValue.atmosBoostAmount,
           to: settings.atmosBoostAmount
         )
+      }
+      if settings.autoWakeTrigger != oldValue.autoWakeTrigger,
+        settings.autoWakeTrigger != .audioPlayback
+      {
+        autoWake.cancelPending()
       }
       if settings.overlayPosition != oldValue.overlayPosition {
         volumeOverlay.position = settings.overlayPosition
@@ -198,6 +204,8 @@ import Observation
       onShowOverlay: { [weak self] in await self?.syncAndShowOverlay() }
     )
 
+    autoWake = AutoWakeCoordinator(onWake: { [weak self] in await self?.wakeUpSoundbar() })
+
     if autostart { startServices() }
   }
 
@@ -264,6 +272,29 @@ import Observation
 
   // MARK: - Audio Device & Format Wiring
 
+  private func autoWakeContext() -> AutoWakeCoordinator.Context {
+    let isTargetActive: Bool
+    if settings.audioDeviceUid.isEmpty {
+      isTargetActive = currentAudioDevice != nil
+    } else if currentAudioDevice?.uid == settings.audioDeviceUid {
+      isTargetActive = true
+    } else if let targetDevice = AudioDeviceMonitor.shared.audioDevice(
+      withUid: settings.audioDeviceUid
+    ) {
+      // During Atmos passthrough, macOS hogs the target device and temporarily moves the default
+      // output elsewhere; treat a hogged target as active (matching MediaKeyCoordinator).
+      isTargetActive = AudioDeviceMonitor.shared.checkHogged(for: targetDevice.id)
+    } else {
+      isTargetActive = false
+    }
+    return AutoWakeCoordinator.Context(
+      trigger: settings.autoWakeTrigger,
+      maxIdleTime: soundbarState?.maxIdleTime,
+      isStandby: soundbarState?.isStandby == true,
+      isTargetDeviceDefault: isTargetActive
+    )
+  }
+
   private func startMonitoringAudioDevice() {
     audioFormat.startMonitoring(
       targetUID: { [weak self] in self?.settings.audioDeviceUid ?? "" },
@@ -273,6 +304,21 @@ import Observation
       },
       onFormatChange: { [weak self] format, device in
         await self?.handleAudioFormatChange(format, for: device)
+      },
+      onResetRunningObserver: { [weak self] in self?.autoWake.resetObservedRunning() },
+      onRunningChange: { [weak self] isRunning, _ in
+        self?.autoWake.handleAudioRunningChange(
+          isRunning,
+          contextProvider: { [weak self] in
+            self?.autoWakeContext()
+              ?? AutoWakeCoordinator.Context(
+                trigger: .none,
+                maxIdleTime: nil,
+                isStandby: false,
+                isTargetDeviceDefault: false
+              )
+          }
+        )
       }
     )
   }
@@ -284,6 +330,21 @@ import Observation
       },
       onFormatChange: { [weak self] format, device in
         await self?.handleAudioFormatChange(format, for: device)
+      },
+      onResetRunningObserver: { [weak self] in self?.autoWake.resetObservedRunning() },
+      onRunningChange: { [weak self] isRunning, _ in
+        self?.autoWake.handleAudioRunningChange(
+          isRunning,
+          contextProvider: { [weak self] in
+            self?.autoWakeContext()
+              ?? AutoWakeCoordinator.Context(
+                trigger: .none,
+                maxIdleTime: nil,
+                isStandby: false,
+                isTargetDeviceDefault: false
+              )
+          }
+        )
       }
     )
   }
@@ -729,13 +790,25 @@ import Observation
       }
     }
 
+    nc.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) {
+      [weak self] _ in
+      Task { @MainActor [weak self] in
+        guard let self else { return }
+        Logger.lifecycle.debug("Screens did wake")
+        self.autoWake.handleScreenWake(context: self.autoWakeContext())
+      }
+    }
+
     nc.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) {
       [weak self] _ in
       Task { @MainActor [weak self] in
         guard let self else { return }
-        self.audioFormat.stopMonitoring(onResetFormatObserver: { [weak self] in
-          self?.stealthRewindCoordinator?.resetObservedFormat()
-        })
+        self.audioFormat.stopMonitoring(
+          onResetFormatObserver: { [weak self] in
+            self?.stealthRewindCoordinator?.resetObservedFormat()
+          },
+          onResetRunningObserver: { [weak self] in self?.autoWake.resetObservedRunning() }
+        )
         self.discovery.stopDiscovering()
         self.mediaKeys.stopMonitoring()
         self.session.cancelConnectionTask()

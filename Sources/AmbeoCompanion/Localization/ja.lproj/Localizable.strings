@@ -4,6 +4,8 @@
 "app.permissionsWindowTitle" = "アクセス権";
 
 /* Menu bar */
+"menu.status.online" = "状態: オンライン";
+"menu.status.standby" = "状態: スタンバイ";
 "menu.preset" = "プリセット";
 "menu.ambeoSection" = "AMBEO（%@）";
 "menu.ambeoMode" = "AMBEOモード";
@@ -79,6 +81,11 @@
 "settings.autoStandby.password.apply" = "適用";
 "settings.autoStandby.password.invalid" = "パスワードが正しくありません。もう一度入力してください。";
 "settings.autoStandby.password.failed" = "自動スタンバイを変更できませんでした。サウンドバーとの接続を確認してください。";
+"settings.autoWake.title" = "自動復帰";
+"settings.autoWake.subtitle" = "対象オーディオデバイスが選択されているとき、ネットワークスタンバイ中のサウンドバーを自動で復帰させます。";
+"settings.autoWake.none" = "なし";
+"settings.autoWake.audioPlayback" = "音声再生開始時";
+"settings.autoWake.screenWake" = "画面復帰時";
 "settings.language.title" = "言語";
 "settings.language.subtitle" = "このアプリで使う言語をmacOSの設定から変更します。ショートカットの入力欄とシステムのアクセス許可ダイアログは、アプリの再起動後に切り替わります。";
 "settings.language.system" = "システムのデフォルト";
@@ -164,6 +171,8 @@
 "overlay.night" = "ナイト";
 "overlay.voice" = "ボイス";
 "overlay.eco" = "エコ";
+"overlay.online" = "オンライン";
+"overlay.standby" = "スタンバイ";
 "overlay.on" = "オン";
 "overlay.off" = "オフ";
 "overlay.muted" = "消音";

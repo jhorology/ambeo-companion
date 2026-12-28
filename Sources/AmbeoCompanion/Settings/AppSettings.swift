@@ -38,6 +38,21 @@ enum AppLanguage: String, Codable, CaseIterable, Sendable {
   }
 }
 
+/// Condition that automatically wakes the soundbar from network standby when Auto Standby is active.
+enum AutoWakeTrigger: String, Codable, CaseIterable, Sendable {
+  case none
+  case audioPlayback
+  case screenWake
+
+  var displayName: String {
+    switch self {
+    case .none: return L10n.Settings.autoWakeNone
+    case .audioPlayback: return L10n.Settings.autoWakeAudioPlayback
+    case .screenWake: return L10n.Settings.autoWakeScreenWake
+    }
+  }
+}
+
 struct AppSettings: Codable, Equatable, Sendable {
   var ambeoUid: String = ""
   var audioDeviceUid: String = ""
@@ -47,12 +62,13 @@ struct AppSettings: Codable, Equatable, Sendable {
   var stealthRewindEnabled: Bool = false
   var stealthRewindDelayMs: Int = 250
   var atmosBoostAmount: Double = 0
+  var autoWakeTrigger: AutoWakeTrigger = .none
   var overlayPosition: OverlayPosition = .topCenter
   var language: AppLanguage = .system
 
   enum CodingKeys: String, CodingKey {
     case ambeoUid, audioDeviceUid, fallbackAudioFormatID, mediaKeyEnabled, stealthRewindEnabled,
-      stealthRewindDelayMs, atmosBoostAmount, overlayPosition, language
+      stealthRewindDelayMs, atmosBoostAmount, autoWakeTrigger, overlayPosition, language
   }
 
   init() {}
@@ -69,6 +85,8 @@ struct AppSettings: Codable, Equatable, Sendable {
     stealthRewindDelayMs =
       try container.decodeIfPresent(Int.self, forKey: .stealthRewindDelayMs) ?? 250
     atmosBoostAmount = try container.decodeIfPresent(Double.self, forKey: .atmosBoostAmount) ?? 0
+    autoWakeTrigger =
+      (try? container.decodeIfPresent(AutoWakeTrigger.self, forKey: .autoWakeTrigger)) ?? .none
     // `try?` so an unknown value from a newer build falls back instead of resetting everything.
     overlayPosition =
       (try? container.decodeIfPresent(OverlayPosition.self, forKey: .overlayPosition)) ?? .center

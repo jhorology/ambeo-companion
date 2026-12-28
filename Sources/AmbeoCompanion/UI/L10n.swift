@@ -15,6 +15,8 @@ enum L10n {
   }
 
   enum Menu {
+    static var statusOnline: String { tr("menu.status.online") }
+    static var statusStandby: String { tr("menu.status.standby") }
     static var preset: String { tr("menu.preset") }
     static func ambeoSection(preset: String) -> String { tr("menu.ambeoSection", preset) }
     static var ambeoMode: String { tr("menu.ambeoMode") }
@@ -106,6 +108,11 @@ enum L10n {
     static var autoStandbyPasswordApply: String { tr("settings.autoStandby.password.apply") }
     static var autoStandbyInvalidPassword: String { tr("settings.autoStandby.password.invalid") }
     static var autoStandbyUpdateFailed: String { tr("settings.autoStandby.password.failed") }
+    static var autoWakeTitle: String { tr("settings.autoWake.title") }
+    static var autoWakeSubtitle: String { tr("settings.autoWake.subtitle") }
+    static var autoWakeNone: String { tr("settings.autoWake.none") }
+    static var autoWakeAudioPlayback: String { tr("settings.autoWake.audioPlayback") }
+    static var autoWakeScreenWake: String { tr("settings.autoWake.screenWake") }
     static var languageTitle: String { tr("settings.language.title") }
     static var languageSubtitle: String { tr("settings.language.subtitle") }
     static var languageSystem: String { tr("settings.language.system") }
@@ -201,6 +208,8 @@ enum L10n {
     static var night: String { tr("overlay.night") }
     static var voice: String { tr("overlay.voice") }
     static var eco: String { tr("overlay.eco") }
+    static var online: String { tr("overlay.online") }
+    static var standby: String { tr("overlay.standby") }
     static var on: String { tr("overlay.on") }
     static var off: String { tr("overlay.off") }
     static var muted: String { tr("overlay.muted") }

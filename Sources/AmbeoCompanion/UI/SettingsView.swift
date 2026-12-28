@@ -214,6 +214,19 @@ struct SettingsView: View {
           }.labelsHidden().disabled(appModel.maxIdleTime == nil || isUpdatingAutoStandby)
         }
 
+        if let idle = displayedAutoStandby, idle > 0 {
+          LabeledDescription(
+            title: L10n.Settings.autoWakeTitle,
+            subtitle: L10n.Settings.autoWakeSubtitle
+          ) {
+            Picker("", selection: $model.settings.autoWakeTrigger) {
+              ForEach(AutoWakeTrigger.allCases, id: \.self) { trigger in
+                Text(trigger.displayName).tag(trigger)
+              }
+            }.labelsHidden()
+          }
+        }
+
       } header: {
         Text(L10n.Settings.preferencesHeader)
       }

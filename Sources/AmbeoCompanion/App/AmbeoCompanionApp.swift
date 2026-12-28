@@ -73,6 +73,13 @@ import SwiftUI
     MenuBarExtra(L10n.App.menuBarTitle, systemImage: "waveform.circle.fill") {
       VStack {
         if let state = appModel.soundbarState {
+          Section {
+            Label(
+              state.isStandby ? L10n.Menu.statusStandby : L10n.Menu.statusOnline,
+              systemImage: state.isStandby ? "moon.zzz.fill" : "power.circle.fill"
+            )
+          }
+
           Section(L10n.Menu.preset) {
             Picker(
               L10n.Menu.preset,

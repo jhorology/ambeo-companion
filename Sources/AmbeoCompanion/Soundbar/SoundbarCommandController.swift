@@ -74,7 +74,7 @@ import Logging
       AmbeoEndpoint.Player.Volume().path, AmbeoEndpoint.Player.Mute().path,
       AmbeoEndpoint.Audio.Preset().path, AmbeoEndpoint.Audio.AmbeoMode().path,
       AmbeoEndpoint.Audio.NightMode().path, AmbeoEndpoint.Audio.VoiceEnhancement().path,
-      activeAmbeoLevelPath,
+      AmbeoEndpoint.System.PowerTarget().path, activeAmbeoLevelPath,
     ]
     return eligiblePaths.contains(path)
   }

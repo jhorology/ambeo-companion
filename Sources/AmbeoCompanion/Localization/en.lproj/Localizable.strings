@@ -4,6 +4,8 @@
 "app.permissionsWindowTitle" = "Permissions";
 
 /* Menu bar */
+"menu.status.online" = "Status: Online";
+"menu.status.standby" = "Status: Standby";
 "menu.preset" = "Preset";
 "menu.ambeoSection" = "AMBEO (%@)";
 "menu.ambeoMode" = "AMBEO Mode";
@@ -79,6 +81,11 @@
 "settings.autoStandby.password.apply" = "Apply";
 "settings.autoStandby.password.invalid" = "Incorrect password. Please try again.";
 "settings.autoStandby.password.failed" = "Could not update Auto Standby. Check the connection to your soundbar.";
+"settings.autoWake.title" = "Auto Wake";
+"settings.autoWake.subtitle" = "Automatically wake the soundbar from network standby when the target audio output is active.";
+"settings.autoWake.none" = "None";
+"settings.autoWake.audioPlayback" = "On Audio Playback";
+"settings.autoWake.screenWake" = "On Screen Wake";
 "settings.language.title" = "Language";
 "settings.language.subtitle" = "Overrides the macOS language for this app. Shortcut recorders and system permission prompts switch after relaunching.";
 "settings.language.system" = "System Default";
@@ -164,6 +171,8 @@
 "overlay.night" = "Night";
 "overlay.voice" = "Voice";
 "overlay.eco" = "Eco";
+"overlay.online" = "Online";
+"overlay.standby" = "Standby";
 "overlay.on" = "On";
 "overlay.off" = "Off";
 "overlay.muted" = "Muted";
