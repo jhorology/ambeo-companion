@@ -482,9 +482,27 @@ import Observation
       guard let self, let client = self.ambeoClient else { return }
 
       let wasMuted = self.soundbarState?.isMuted
+      let previousPowerTarget = self.soundbarState?.powerTarget?.target
+      let previousEcoMode = self.soundbarState?.isEcoMode
       let latestState = await client.state
       guard client === self.ambeoClient else { return }
       self.session.soundbarState = latestState
+
+      if path == AmbeoEndpoint.System.PowerTarget().path,
+        previousPowerTarget != latestState.powerTarget?.target
+      {
+        let targetRunning = self.autoWake.lastObservedRunning
+        Logger.lifecycle.info(
+          "Soundbar power state: \(previousPowerTarget ?? "unknown") -> \(latestState.powerTarget?.target ?? "unknown") (reason=\(latestState.powerTarget?.reason ?? "none"), eco=\(latestState.isEcoMode), audioRunning=\(targetRunning.map(String.init) ?? "unknown"))"
+        )
+      }
+
+      if path == AmbeoEndpoint.Audio.EcoMode().path, previousEcoMode != latestState.isEcoMode {
+        let targetRunning = self.autoWake.lastObservedRunning
+        Logger.lifecycle.info(
+          "Soundbar eco mode: \(latestState.isEcoMode) (power=\(latestState.powerTarget?.target ?? "unknown"), audioRunning=\(targetRunning.map(String.init) ?? "unknown"))"
+        )
+      }
 
       if path == AmbeoEndpoint.Player.Mute().path, wasMuted == true, !latestState.isMuted {
         self.atmosBoost.replayDeferredVolumeWork(afterUnmute: "mute telemetry")

@@ -19,7 +19,7 @@ import Logging
 
   private var pendingAudioWakeTask: Task<Void, Never>?
   private var lastWakeAttempt: Date?
-  private var lastObservedRunning: Bool?
+  private(set) var lastObservedRunning: Bool?
 
   init(
     debounceDelay: Duration = .milliseconds(600),
@@ -50,6 +50,13 @@ import Logging
   ) {
     let previous = lastObservedRunning
     lastObservedRunning = isRunning
+
+    if previous != isRunning {
+      let ctx = contextProvider()
+      Logger.audio.info(
+        "Target audio running: \(isRunning) (standby=\(ctx.isStandby), trigger=\(ctx.trigger.rawValue), targetActive=\(ctx.isTargetDeviceDefault), maxIdle=\(ctx.maxIdleTime.map(String.init) ?? "nil"))"
+      )
+    }
 
     guard isRunning else {
       cancelPending()
