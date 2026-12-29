@@ -47,17 +47,23 @@ public struct AmbeoValueContainer<T: Decodable>: Decodable {
 
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: DynamicKey.self)
+    let typeCodingKey = DynamicKey(stringValue: "type")!
 
-    let typeKey = try container.decode(String.self, forKey: DynamicKey(stringValue: "type")!)
-
-    guard !typeKey.isEmpty else {
-      throw DecodingError.dataCorruptedError(
-        forKey: DynamicKey(stringValue: "type")!,
-        in: container,
-        debugDescription: "Empty value type"
-      )
+    if container.contains(typeCodingKey) {
+      let typeKey = try container.decode(String.self, forKey: typeCodingKey)
+      guard !typeKey.isEmpty else {
+        throw DecodingError.dataCorruptedError(
+          forKey: typeCodingKey,
+          in: container,
+          debugDescription: "Empty value type"
+        )
+      }
+      self.decodedValue = try container.decode(T.self, forKey: DynamicKey(stringValue: typeKey)!)
+    } else {
+      // Some endpoints (e.g. `player:player/data`) return their structured payload directly inside
+      // `value` without a `{"type": "<key>", "<key>": ...}` wrapper.
+      self.decodedValue = try T(from: decoder)
     }
-    self.decodedValue = try container.decode(T.self, forKey: DynamicKey(stringValue: typeKey)!)
   }
 }
 
@@ -100,6 +106,35 @@ public struct AmbeoUpdateEvent<E: AmbeoEndpointProtocol> {
 }
 
 public struct AmbeoPlayLogicData: Decodable, Sendable { public let state: String }
+
+public struct AmbeoPlayerData: Decodable, Sendable, Equatable {
+  public let state: String?
+  public let serviceID: String?
+
+  public var isHDMI: Bool { serviceID?.caseInsensitiveCompare("HDMI") == .orderedSame }
+
+  private struct MediaRoles: Decodable {
+    let mediaData: MediaData?
+    struct MediaData: Decodable {
+      let metaData: MetaData?
+      struct MetaData: Decodable { let serviceID: String? }
+    }
+  }
+
+  enum CodingKeys: String, CodingKey { case state, mediaRoles }
+
+  public init(state: String? = nil, serviceID: String? = nil) {
+    self.state = state
+    self.serviceID = serviceID
+  }
+
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    state = try container.decodeIfPresent(String.self, forKey: .state)
+    let mediaRoles = try container.decodeIfPresent(MediaRoles.self, forKey: .mediaRoles)
+    serviceID = mediaRoles?.mediaData?.metaData?.serviceID
+  }
+}
 
 public struct AmbeoAudioFormat: Decodable, Sendable, Equatable {
   public let codec: String?
@@ -150,6 +185,8 @@ public struct AmbeoState: Equatable, Sendable {
   public var isVoiceEnhancement: Bool = false
   public var isEcoMode: Bool = false
   public var powerTarget: AmbeoPowerTarget? = nil
+  public var playerState: String? = nil
+  public var playerServiceID: String? = nil
   public var maxIdleTime: Int? = nil
   public var audioFormat: AmbeoAudioFormat? = nil
   public var ledBarBrightness: Int = 100
@@ -158,6 +195,7 @@ public struct AmbeoState: Equatable, Sendable {
   public var isLogoLedEnabled: Bool = true
 
   public var isStandby: Bool { powerTarget?.isStandby == true }
+  public var isHDMIPlayer: Bool { playerServiceID?.caseInsensitiveCompare("HDMI") == .orderedSame }
 
   public init(
     volume: Int = 0,
@@ -170,6 +208,8 @@ public struct AmbeoState: Equatable, Sendable {
     isVoiceEnhancement: Bool = false,
     isEcoMode: Bool = false,
     powerTarget: AmbeoPowerTarget? = nil,
+    playerState: String? = nil,
+    playerServiceID: String? = nil,
     maxIdleTime: Int? = nil,
     audioFormat: AmbeoAudioFormat? = nil,
     ledBarBrightness: Int = 100,
@@ -187,6 +227,8 @@ public struct AmbeoState: Equatable, Sendable {
     self.isVoiceEnhancement = isVoiceEnhancement
     self.isEcoMode = isEcoMode
     self.powerTarget = powerTarget
+    self.playerState = playerState
+    self.playerServiceID = playerServiceID
     self.maxIdleTime = maxIdleTime
     self.audioFormat = audioFormat
     self.ledBarBrightness = ledBarBrightness

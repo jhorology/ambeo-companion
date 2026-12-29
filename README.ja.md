@@ -129,6 +129,26 @@ Magic Keyboard や Mac の音量キーを `CGEventTap` で受け取り、イベ�
 再ビルドのたびにアドホック署名のチェックサムが変わるため、画面上はオンのままでも権限が無効になります。`Scripts/install.sh` が各登録をリセットし、権限オンボーディングを起動します。メディアキーや Stealth Rewind が効かないときは、そのスクリプトを実行するか、各画面で一度オフにしてからオンにし直してください。
 
 
+## AMBEO Standby モードの謎（技術メモ）
+
+AMBEO Soundbar を PC モニタの eARC 経由（例: Dell AW3225QF）で Mac に接続して使うと、Auto Standby（`settings:/system/maxIdleTime`）が直感に反する挙動をすることがあります。これは内部ファームウェア（StreamSDK / `imx8af:playlogic`）の設計に起因しています。
+
+1. **HDMI 入力が「ライブ配信の仮想プレイヤー」として扱われている**
+   - AMBEO 内部では AirPlay・Spotify・Bluetooth だけでなく、HDMI 入力も同じ `player:player/data` 上に抽象化されています（`serviceID = "HDMI"`, `live = true`, `audioType = "audioBroadcast"`）。
+   - `powermanager` の Auto Standby タイマー（`maxIdleTime`）は、HDMI の音声有無やハード側の無音検知（`uipopcorn:ecoModeState`）ではなく、**`player.state` だけ**を見てカウントを判断しています。
+2. **結果として起きる2つの矛盾した現象**
+   - **無音でも永遠に Standby に入らない（`player.state == "playing"`）**：本体再起動後・AirPlay 終了後・`ui:/inputs/hdmiTv` 実行後には `stopped -> transitioning -> playing` が走り、Mac が完全無音で ECO モード（`ecoModeState == true`）に入っても `playing` のまま張り付きます。この状態では `maxIdleTime` が一切進みません。
+   - **音声再生中でも勝手に Standby に落ちる（`player.state == "transitioning"` / `"stopped"`）**：逆に `player.state` が `transitioning` などのままだと、HDMI から YouTube 等の音声が普通に鳴っていても関係なく `maxIdleTime` 経過で `networkStandby` に突入します。
+3. **HDMI-CEC からの起床制限**
+   - PC モニタの eARC 配下では、Mac（Playback Device `4`）から AMBEO（Audio System `5`）へ CEC の `System Audio Mode Request`（`0x70`）や `Power On`（`0x44 0x6D`）を送っても、バス上で ACK は返るものの `networkStandby` から起床しません。
+4. **Ambeo Companion での対策（Auto Standby 用に HDMI 状態を同期）**
+   - **自動スタンバイ** がオフ以外かつ **自動復帰** が **音声再生開始時** のとき、設定オプション **Auto Standby 用に HDMI 状態を同期**（デフォルト ON）を有効にすると、Mac の CoreAudio 再生状態（`isRunning`）と AMBEO の `player.state` を同期します。
+     - Mac の無音が **30秒** 続いた時点で、AMBEO がオンラインかつ `HDMI` 入力で `playing` の場合のみ `player:player/control`（`stop`）を送信し、AMBEO 本来の `maxIdleTime` タイマーを確実に開始させます（AirPlay や Spotify など他の入力には一切干渉しません）。
+     - Mac で音声再生が始まったときは、`networkStandby` だけでなく `stopped`（`stop` 送信〜Standby 突入までの間）や HDMI の `transitioning` 状態からも `ui:/inputs/hdmiTv` を送って `playing` に復帰させ、音切れや再生中の Standby 落ちを防ぎます。
+   - 実機の `powermanager:target`・`player.state`・`ecoModeState`・CoreAudio・デコード済み HDMI-CEC フレームは `swift Scripts/monitor_standby.swift` でリアルタイムに観測できます（CEC 送信を止めたい場合は `--cec-mode listen` または `--cec-mode off` を指定）。
+
+---
+
 ## アイコンの再生成 (任意)
 
 アプリアイコンを変更・再生成する場合は、ベクター描画スクリプトを実行すると 1024x1024 PNG から multi-resolution な `.icns` が自動生成されます。

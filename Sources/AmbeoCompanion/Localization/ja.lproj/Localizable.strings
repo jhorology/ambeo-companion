@@ -86,6 +86,8 @@
 "settings.autoWake.none" = "なし";
 "settings.autoWake.audioPlayback" = "音声再生開始時";
 "settings.autoWake.screenWake" = "画面復帰時";
+"settings.syncPlayerState.title" = "Auto Standby用にHDMI状態を同期";
+"settings.syncPlayerState.subtitle" = "Macの無音が30秒続くとAMBEOのHDMIプレイヤーを停止してAuto Standbyタイマーを開始し、再生開始時に自動で復帰させます。AirPlayなど他の入力には干渉しません。";
 "settings.language.title" = "言語";
 "settings.language.subtitle" = "このアプリで使う言語をmacOSの設定から変更します。ショートカットの入力欄とシステムのアクセス許可ダイアログは、アプリの再起動後に切り替わります。";
 "settings.language.system" = "システムのデフォルト";

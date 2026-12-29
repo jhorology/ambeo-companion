@@ -63,12 +63,14 @@ struct AppSettings: Codable, Equatable, Sendable {
   var stealthRewindDelayMs: Int = 250
   var atmosBoostAmount: Double = 0
   var autoWakeTrigger: AutoWakeTrigger = .none
+  var syncPlayerStateForStandby: Bool = true
   var overlayPosition: OverlayPosition = .topCenter
   var language: AppLanguage = .system
 
   enum CodingKeys: String, CodingKey {
     case ambeoUid, audioDeviceUid, fallbackAudioFormatID, mediaKeyEnabled, stealthRewindEnabled,
-      stealthRewindDelayMs, atmosBoostAmount, autoWakeTrigger, overlayPosition, language
+      stealthRewindDelayMs, atmosBoostAmount, autoWakeTrigger, syncPlayerStateForStandby,
+      overlayPosition, language
   }
 
   init() {}
@@ -87,6 +89,8 @@ struct AppSettings: Codable, Equatable, Sendable {
     atmosBoostAmount = try container.decodeIfPresent(Double.self, forKey: .atmosBoostAmount) ?? 0
     autoWakeTrigger =
       (try? container.decodeIfPresent(AutoWakeTrigger.self, forKey: .autoWakeTrigger)) ?? .none
+    syncPlayerStateForStandby =
+      try container.decodeIfPresent(Bool.self, forKey: .syncPlayerStateForStandby) ?? true
     // `try?` so an unknown value from a newer build falls back instead of resetting everything.
     overlayPosition =
       (try? container.decodeIfPresent(OverlayPosition.self, forKey: .overlayPosition)) ?? .center

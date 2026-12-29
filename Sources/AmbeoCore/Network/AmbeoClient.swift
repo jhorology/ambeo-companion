@@ -633,14 +633,14 @@ public actor AmbeoClient {
   }
 
   /// Triggers an action on an AMBEO endpoint using `role=activate`.
-  public func activate(path: String = "ui:/inputs/hdmiTv") async throws {
+  public func activate(path: String = "ui:/inputs/hdmiTv", valueJSON: String = "{}") async throws {
     var components = URLComponents()
     components.scheme = "http"
     components.host = host
     components.path = "/api/setData"
     components.queryItems = [
       URLQueryItem(name: "path", value: path), URLQueryItem(name: "role", value: "activate"),
-      URLQueryItem(name: "value", value: "{}"),
+      URLQueryItem(name: "value", value: valueJSON),
       URLQueryItem(name: "_nocache", value: String(Int64(Date().timeIntervalSince1970 * 1000))),
     ]
 

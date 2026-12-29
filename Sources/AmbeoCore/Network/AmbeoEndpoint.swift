@@ -52,6 +52,17 @@ public enum AmbeoEndpoint {
       public init() {}
       public func apply(_ value: Payload, to state: inout AmbeoState) {}
     }
+
+    public struct PlayerData: AmbeoEndpointProtocol {
+      public typealias Payload = AmbeoPlayerData
+      public typealias Edit = NoEdit
+      public let path = "player:player/data"
+      public init() {}
+      public func apply(_ value: Payload, to state: inout AmbeoState) {
+        state.playerState = value.state
+        state.playerServiceID = value.serviceID
+      }
+    }
   }
 
   public enum Audio {

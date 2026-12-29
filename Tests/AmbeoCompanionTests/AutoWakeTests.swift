@@ -41,6 +41,51 @@ import Testing
         currentPreset: "adaptive"
       )
     )
+    #expect(
+      !SoundbarCommandController.isOSDEligible(
+        path: AmbeoEndpoint.Player.PlayerData().path,
+        currentPreset: "adaptive"
+      )
+    )
+  }
+
+  @Test("PlayerData decodes direct value payload without type wrapper") func playerDataDecoding()
+    throws
+  {
+    let json = #"""
+      {"type":"value","path":"player:player/data","value":{"state":"playing","mediaRoles":{"title":"HDMI TV","mediaData":{"metaData":{"serviceID":"HDMI"}}}}}
+      """#
+    let entry = try JSONDecoder().decode(
+      AmbeoEntry<AmbeoEndpoint.Player.PlayerData>.self,
+      from: Data(json.utf8)
+    )
+    #expect(entry.value?.state == "playing")
+    #expect(entry.value?.serviceID == "HDMI")
+    #expect(entry.value?.isHDMI == true)
+
+    let airplayJSON = #"""
+      {"state":"playing","mediaRoles":{"mediaData":{"metaData":{"serviceID":"AirPlay"}}}}
+      """#
+    let airplayContainer = try JSONDecoder().decode(
+      AmbeoValueContainer<AmbeoPlayerData>.self,
+      from: Data(airplayJSON.utf8)
+    )
+    #expect(airplayContainer.decodedValue.serviceID == "AirPlay")
+    #expect(airplayContainer.decodedValue.isHDMI == false)
+
+    let pollItemJSON = #"""
+      {"state":"transitioning","mediaRoles":{"mediaData":{"metaData":{"serviceID":"HDMI"}}}}
+      """#
+    let container = try JSONDecoder().decode(
+      AmbeoValueContainer<AmbeoPlayerData>.self,
+      from: Data(pollItemJSON.utf8)
+    )
+    #expect(container.decodedValue.state == "transitioning")
+
+    var state = AmbeoState()
+    AmbeoEndpoint.Player.PlayerData().apply(container.decodedValue, to: &state)
+    #expect(state.playerState == "transitioning")
+    #expect(state.isHDMIPlayer == true)
   }
 
   @Test("AutoWakeTrigger defaults to none and survives unknown values")
@@ -196,6 +241,125 @@ import Testing
     currentTime = currentTime.addingTimeInterval(20)
     coordinator.handleScreenWake(context: ctx)
     try await Task.sleep(for: .milliseconds(20))
+    #expect(wakeCount == 2)
+  }
+
+  @Test("syncPlayerStateForStandby defaults to true and decodes false")
+  func syncPlayerStateSettingDecoding() throws {
+    let defaultSettings = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+    #expect(defaultSettings.syncPlayerStateForStandby == true)
+
+    let disabledSettings = try JSONDecoder().decode(
+      AppSettings.self,
+      from: Data(#"{"syncPlayerStateForStandby":false}"#.utf8)
+    )
+    #expect(disabledSettings.syncPlayerStateForStandby == false)
+  }
+
+  @Test("Idle HDMI player stops after idle delay and cancels if audio resumes")
+  func idleHDMIStopAndCancel() async throws {
+    var stopCount = 0
+    let coordinator = AutoWakeCoordinator(
+      debounceDelay: .milliseconds(20),
+      idleStopDelay: .milliseconds(50),
+      cooldown: 15.0,
+      onWake: {},
+      onStopPlayer: { stopCount += 1 }
+    )
+    let hdmiPlaying = AutoWakeCoordinator.Context(
+      trigger: .audioPlayback,
+      maxIdleTime: 300,
+      isStandby: false,
+      isTargetDeviceDefault: true,
+      syncPlayerStateForStandby: true,
+      playerState: "playing",
+      isHDMIPlayer: true
+    )
+
+    // Silence -> audio resumes before idleStopDelay -> must cancel
+    coordinator.handleAudioRunningChange(true) { hdmiPlaying }
+    coordinator.handleAudioRunningChange(false) { hdmiPlaying }
+    try await Task.sleep(for: .milliseconds(20))
+    coordinator.handleAudioRunningChange(true) { hdmiPlaying }
+    try await Task.sleep(for: .milliseconds(60))
+    #expect(stopCount == 0)
+
+    // Sustained silence -> stops HDMI player once
+    coordinator.handleAudioRunningChange(false) { hdmiPlaying }
+    try await Task.sleep(for: .milliseconds(90))
+    #expect(stopCount == 1)
+
+    // AirPlay (non-HDMI) or disabled sync must never stop
+    let airplayCtx = AutoWakeCoordinator.Context(
+      trigger: .audioPlayback,
+      maxIdleTime: 300,
+      isStandby: false,
+      isTargetDeviceDefault: true,
+      syncPlayerStateForStandby: true,
+      playerState: "playing",
+      isHDMIPlayer: false
+    )
+    coordinator.resetObservedRunning()
+    coordinator.handleAudioRunningChange(false) { airplayCtx }
+    try await Task.sleep(for: .milliseconds(80))
+    #expect(stopCount == 1)
+
+    var disabledCtx = hdmiPlaying
+    disabledCtx.syncPlayerStateForStandby = false
+    coordinator.resetObservedRunning()
+    coordinator.handleAudioRunningChange(false) { disabledCtx }
+    try await Task.sleep(for: .milliseconds(80))
+    #expect(stopCount == 1)
+  }
+
+  @Test("Audio playback wakes online soundbar from stopped or HDMI transitioning when sync is on")
+  func audioPlaybackWakesStoppedAndTransitioning() async throws {
+    var wakeCount = 0
+    var currentTime = Date(timeIntervalSince1970: 2000)
+    let coordinator = AutoWakeCoordinator(
+      debounceDelay: .milliseconds(20),
+      idleStopDelay: .seconds(30),
+      cooldown: 15.0,
+      now: { currentTime },
+      onWake: { wakeCount += 1 }
+    )
+
+    let stoppedCtx = AutoWakeCoordinator.Context(
+      trigger: .audioPlayback,
+      maxIdleTime: 300,
+      isStandby: false,
+      isTargetDeviceDefault: true,
+      syncPlayerStateForStandby: true,
+      playerState: "stopped",
+      isHDMIPlayer: false
+    )
+    coordinator.handleAudioRunningChange(false) { stoppedCtx }
+    coordinator.handleAudioRunningChange(true) { stoppedCtx }
+    try await Task.sleep(for: .milliseconds(60))
+    #expect(wakeCount == 1)
+
+    currentTime = currentTime.addingTimeInterval(20)
+    let transitioningCtx = AutoWakeCoordinator.Context(
+      trigger: .audioPlayback,
+      maxIdleTime: 300,
+      isStandby: false,
+      isTargetDeviceDefault: true,
+      syncPlayerStateForStandby: true,
+      playerState: "transitioning",
+      isHDMIPlayer: true
+    )
+    coordinator.handleAudioRunningChange(false) { transitioningCtx }
+    coordinator.handleAudioRunningChange(true) { transitioningCtx }
+    try await Task.sleep(for: .milliseconds(60))
+    #expect(wakeCount == 2)
+
+    // With sync disabled, online stopped/transitioning should not trigger wake
+    currentTime = currentTime.addingTimeInterval(20)
+    var disabledStopped = stoppedCtx
+    disabledStopped.syncPlayerStateForStandby = false
+    coordinator.handleAudioRunningChange(false) { disabledStopped }
+    coordinator.handleAudioRunningChange(true) { disabledStopped }
+    try await Task.sleep(for: .milliseconds(60))
     #expect(wakeCount == 2)
   }
 }

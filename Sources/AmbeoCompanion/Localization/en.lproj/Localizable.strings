@@ -86,6 +86,8 @@
 "settings.autoWake.none" = "None";
 "settings.autoWake.audioPlayback" = "On Audio Playback";
 "settings.autoWake.screenWake" = "On Screen Wake";
+"settings.syncPlayerState.title" = "Sync HDMI State for Auto Standby";
+"settings.syncPlayerState.subtitle" = "Stops the AMBEO HDMI player after 30 seconds of Mac silence so Auto Standby can start, and resumes HDMI automatically when playback begins. Does not affect AirPlay or other inputs.";
 "settings.language.title" = "Language";
 "settings.language.subtitle" = "Overrides the macOS language for this app. Shortcut recorders and system permission prompts switch after relaunching.";
 "settings.language.system" = "System Default";

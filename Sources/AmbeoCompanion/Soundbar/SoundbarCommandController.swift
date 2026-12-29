@@ -223,6 +223,19 @@ import Logging
     }
   }
 
+  static func stopHDMIPlayer(client: AmbeoClient) async -> Bool {
+    do {
+      try await client.activate(path: "player:player/control", valueJSON: #"{"control":"stop"}"#)
+      Logger.lifecycle.info("Auto Standby sync: stopped AMBEO HDMI player.")
+      return true
+    } catch {
+      Logger.lifecycle.warning(
+        "Auto Standby sync: failed to stop AMBEO HDMI player (\(error.localizedDescription))"
+      )
+      return false
+    }
+  }
+
   static func setAutoStandby(
     _ seconds: Int,
     client: AmbeoClient,

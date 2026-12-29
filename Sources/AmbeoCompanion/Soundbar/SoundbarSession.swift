@@ -95,6 +95,7 @@ import Observation
     await withTaskGroup(of: Void.self) { group in
       group.addTask { await client.register(AmbeoEndpoint.Player.Volume()) }
       group.addTask { await client.register(AmbeoEndpoint.Player.Mute()) }
+      group.addTask { await client.register(AmbeoEndpoint.Player.PlayerData()) }
       group.addTask { await client.register(AmbeoEndpoint.Audio.Preset()) }
       group.addTask { await client.register(AmbeoEndpoint.Audio.AmbeoMode()) }
       for preset in AmbeoEndpoint.Audio.Preset.allPresets {

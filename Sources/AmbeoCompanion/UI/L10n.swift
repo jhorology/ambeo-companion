@@ -113,6 +113,8 @@ enum L10n {
     static var autoWakeNone: String { tr("settings.autoWake.none") }
     static var autoWakeAudioPlayback: String { tr("settings.autoWake.audioPlayback") }
     static var autoWakeScreenWake: String { tr("settings.autoWake.screenWake") }
+    static var syncPlayerStateTitle: String { tr("settings.syncPlayerState.title") }
+    static var syncPlayerStateSubtitle: String { tr("settings.syncPlayerState.subtitle") }
     static var languageTitle: String { tr("settings.language.title") }
     static var languageSubtitle: String { tr("settings.language.subtitle") }
     static var languageSystem: String { tr("settings.language.system") }

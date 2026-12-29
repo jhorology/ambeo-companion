@@ -76,6 +76,19 @@ import Observation
         Localization.shared.apply(settings.language)
         settingsStore.applyAppleLanguages(settings.language)
       }
+      if settings.autoWakeTrigger != oldValue.autoWakeTrigger
+        || settings.syncPlayerStateForStandby != oldValue.syncPlayerStateForStandby
+      {
+        autoWake.evaluateIdleStop(contextProvider: { [weak self] in
+          self?.autoWakeContext()
+            ?? AutoWakeCoordinator.Context(
+              trigger: .none,
+              maxIdleTime: nil,
+              isStandby: false,
+              isTargetDeviceDefault: false
+            )
+        })
+      }
     }
   }
 
@@ -204,7 +217,10 @@ import Observation
       onShowOverlay: { [weak self] in await self?.syncAndShowOverlay() }
     )
 
-    autoWake = AutoWakeCoordinator(onWake: { [weak self] in await self?.wakeUpSoundbar() })
+    autoWake = AutoWakeCoordinator(
+      onWake: { [weak self] in await self?.wakeUpSoundbar() },
+      onStopPlayer: { [weak self] in await self?.stopSoundbarHDMIPlayer() }
+    )
 
     if autostart { startServices() }
   }
@@ -266,6 +282,15 @@ import Observation
         // Re-evaluate the last CoreAudio state so a boost preserved across reconnect is reverted
         // if Atmos ended while the soundbar was unreachable.
         self.atmosBoost.evaluateAtmosState()
+        self.autoWake.evaluateIdleStop(contextProvider: { [weak self] in
+          self?.autoWakeContext()
+            ?? AutoWakeCoordinator.Context(
+              trigger: .none,
+              maxIdleTime: nil,
+              isStandby: false,
+              isTargetDeviceDefault: false
+            )
+        })
       }
     )
   }
@@ -291,7 +316,10 @@ import Observation
       trigger: settings.autoWakeTrigger,
       maxIdleTime: soundbarState?.maxIdleTime,
       isStandby: soundbarState?.isStandby == true,
-      isTargetDeviceDefault: isTargetActive
+      isTargetDeviceDefault: isTargetActive,
+      syncPlayerStateForStandby: settings.syncPlayerStateForStandby,
+      playerState: soundbarState?.playerState,
+      isHDMIPlayer: soundbarState?.isHDMIPlayer == true
     )
   }
 
@@ -484,6 +512,7 @@ import Observation
       let wasMuted = self.soundbarState?.isMuted
       let previousPowerTarget = self.soundbarState?.powerTarget?.target
       let previousEcoMode = self.soundbarState?.isEcoMode
+      let previousPlayerState = self.soundbarState?.playerState
       let latestState = await client.state
       guard client === self.ambeoClient else { return }
       self.session.soundbarState = latestState
@@ -493,15 +522,39 @@ import Observation
       {
         let targetRunning = self.autoWake.lastObservedRunning
         Logger.lifecycle.info(
-          "Soundbar power state: \(previousPowerTarget ?? "unknown") -> \(latestState.powerTarget?.target ?? "unknown") (reason=\(latestState.powerTarget?.reason ?? "none"), eco=\(latestState.isEcoMode), audioRunning=\(targetRunning.map(String.init) ?? "unknown"))"
+          "Soundbar power state: \(previousPowerTarget ?? "unknown") -> \(latestState.powerTarget?.target ?? "unknown") (reason=\(latestState.powerTarget?.reason ?? "none"), eco=\(latestState.isEcoMode), player=\(latestState.playerState ?? "unknown"), audioRunning=\(targetRunning.map(String.init) ?? "unknown"))"
         )
       }
 
       if path == AmbeoEndpoint.Audio.EcoMode().path, previousEcoMode != latestState.isEcoMode {
         let targetRunning = self.autoWake.lastObservedRunning
         Logger.lifecycle.info(
-          "Soundbar eco mode: \(latestState.isEcoMode) (power=\(latestState.powerTarget?.target ?? "unknown"), audioRunning=\(targetRunning.map(String.init) ?? "unknown"))"
+          "Soundbar eco mode: \(latestState.isEcoMode) (power=\(latestState.powerTarget?.target ?? "unknown"), player=\(latestState.playerState ?? "unknown"), audioRunning=\(targetRunning.map(String.init) ?? "unknown"))"
         )
+      }
+
+      if path == AmbeoEndpoint.Player.PlayerData().path,
+        previousPlayerState != latestState.playerState
+      {
+        let targetRunning = self.autoWake.lastObservedRunning
+        Logger.lifecycle.info(
+          "Soundbar player state: \(previousPlayerState ?? "unknown") -> \(latestState.playerState ?? "unknown") (power=\(latestState.powerTarget?.target ?? "unknown"), eco=\(latestState.isEcoMode), audioRunning=\(targetRunning.map(String.init) ?? "unknown"))"
+        )
+      }
+
+      if path == AmbeoEndpoint.Player.PlayerData().path
+        || path == AmbeoEndpoint.System.PowerTarget().path
+        || path == AmbeoEndpoint.System.MaxIdleTime().path
+      {
+        self.autoWake.evaluateIdleStop(contextProvider: { [weak self] in
+          self?.autoWakeContext()
+            ?? AutoWakeCoordinator.Context(
+              trigger: .none,
+              maxIdleTime: nil,
+              isStandby: false,
+              isTargetDeviceDefault: false
+            )
+        })
       }
 
       if path == AmbeoEndpoint.Player.Mute().path, wasMuted == true, !latestState.isMuted {
@@ -675,6 +728,13 @@ import Observation
       )
     }
     await syncAndShowOverlay()
+  }
+
+  private func stopSoundbarHDMIPlayer() async {
+    guard !isShuttingDown, let client = ambeoClient,
+      await SoundbarCommandController.stopHDMIPlayer(client: client)
+    else { return }
+    await session.refreshSoundbarState(from: client)
   }
 
   func setAutoStandby(

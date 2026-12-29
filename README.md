@@ -130,6 +130,26 @@ Every time the app is rebuilt, its ad-hoc signature checksum changes, which inva
 
 ---
 
+## The Mystery of AMBEO Standby Mode (Technical Notes)
+
+When using an AMBEO Soundbar with a Mac through a PC monitor's eARC output (e.g., Dell AW3225QF), Auto Standby (`settings:/system/maxIdleTime`) behaves in counter-intuitive ways due to how StreamSDK / `imx8af:playlogic` manages HDMI input:
+
+1. **HDMI is modeled as a virtual "live broadcast" player**:
+   - Internally, AMBEO abstracts AirPlay, Spotify, Bluetooth, and HDMI onto a single `player:player/data` state machine (`serviceID = "HDMI"`, `live = true`, `audioType = "audioBroadcast"`).
+   - `powermanager` decides whether to run the Auto Standby timer (`maxIdleTime`) solely from `player.state`, **not** from HDMI audio presence or hardware silence detection (`uipopcorn:ecoModeState`).
+2. **Two opposite failure modes**:
+   - **Never enters Standby (`player.state == "playing"`)**: After a reboot, after ending an AirPlay session, or after activating `ui:/inputs/hdmiTv`, AMBEO runs `stopped -> transitioning -> playing` and stays in `playing` even when the Mac is completely silent and `ecoModeState == true`. While `playing`, `maxIdleTime` never fires.
+   - **Drops to Standby mid-playback (`player.state == "transitioning"` or `"stopped"`)**: Conversely, if `player.state` is `transitioning` or `stopped`, AMBEO enters `networkStandby` after `maxIdleTime` even while audio (such as YouTube) is actively playing over HDMI.
+3. **HDMI-CEC wake limitations**:
+   - When connected behind a monitor's eARC port, direct CEC wake frames from macOS (Playback Device `4`) to AMBEO (Audio System `5`)—such as `System Audio Mode Request` (`0x70`) or `Power On` (`0x44 0x6D`)—are ACKed on the bus but do not wake AMBEO from `networkStandby`.
+4. **How Ambeo Companion solves this (Sync HDMI State for Auto Standby)**:
+   - When **Auto Standby** is non-zero and **Auto Wake** is set to **On Audio Playback**, the optional **Sync HDMI State for Auto Standby** setting (enabled by default) synchronizes Mac CoreAudio playback (`isRunning`) with AMBEO's `player.state`:
+     - After **30 seconds of Mac silence**, if AMBEO is online on the `HDMI` input in `playing` state, Ambeo Companion sends `player:player/control` (`stop`) so AMBEO's own `maxIdleTime` timer starts reliably. Other inputs such as AirPlay or Spotify are never touched.
+     - When Mac audio playback starts, Ambeo Companion activates `ui:/inputs/hdmiTv` not only from `networkStandby`, but also from `stopped` (during the countdown before Standby) or HDMI `transitioning` (preventing mid-playback Standby drops).
+   - You can inspect AMBEO's live `powermanager:target`, `player.state`, `ecoModeState`, CoreAudio state, and decoded HDMI-CEC frames with `swift Scripts/monitor_standby.swift` (use `--cec-mode listen` or `--cec-mode off` to avoid sending CEC probes).
+
+---
+
 ## Regenerate App Icon (Optional)
 
 To modify or regenerate the app icon, run the vector generation script to automatically produce a multi-resolution `.icns` file from a 1024x1024 PNG:

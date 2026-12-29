@@ -225,6 +225,16 @@ struct SettingsView: View {
               }
             }.labelsHidden()
           }
+
+          if model.settings.autoWakeTrigger == .audioPlayback {
+            LabeledDescription(
+              title: L10n.Settings.syncPlayerStateTitle,
+              subtitle: L10n.Settings.syncPlayerStateSubtitle
+            ) {
+              Toggle("", isOn: $model.settings.syncPlayerStateForStandby).labelsHidden()
+                .toggleStyle(.switch)
+            }
+          }
         }
 
       } header: {

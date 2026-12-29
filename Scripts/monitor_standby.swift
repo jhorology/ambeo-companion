@@ -9,7 +9,7 @@ struct Options {
   var host: String = "192.168.0.20"
   var intervalSeconds: TimeInterval = 10.0
   var once: Bool = false
-  var cecMode: String = "full"  // full | poll | off
+  var cecMode: String = "full"  // full | poll | listen | off
   var audioDeviceName: String = "AW3225QF"
 }
 
@@ -38,7 +38,7 @@ func parseArgs() -> Options {
         Usage: swift Scripts/monitor_standby.swift [options]
           --host <ip/hostname>     AMBEO host (default: 192.168.0.20)
           --interval <sec>         Polling interval in seconds (default: 10)
-          --cec-mode <mode>        full | poll | off (default: full)
+          --cec-mode <mode>        full | poll | listen | off (default: full)
           --audio-device <name>    CoreAudio device name to inspect (default: AW3225QF)
           --once                   Run a single snapshot and exit
         """
@@ -126,7 +126,7 @@ func summarizeAmbeoValue(path: String, obj: [String: Any]) -> String {
       let sr = dict["sampleRate"].map { "\($0)" } ?? "-"
       return "codec=\(codec) ch=\(ch) sr=\(sr)"
     }
-    if let raw = try? JSONSerialization.data(withJSONObject: val),
+    if let raw = try? JSONSerialization.data(withJSONObject: val, options: [.sortedKeys]),
       let str = String(data: raw, encoding: .utf8)
     {
       return str
@@ -142,7 +142,7 @@ func summarizeAmbeoValue(path: String, obj: [String: Any]) -> String {
     let title = mediaRoles?["title"] as? String ?? "-"
     return "state=\(state) service=\(serviceID) live=\(live) title=\(title)"
   }
-  if let raw = try? JSONSerialization.data(withJSONObject: val),
+  if let raw = try? JSONSerialization.data(withJSONObject: val, options: [.sortedKeys]),
     let str = String(data: raw, encoding: .utf8)
   {
     return String(str.prefix(120))
@@ -161,6 +161,11 @@ func pollNetwork(host: String) -> [String: String] {
   for (key, path) in paths {
     let (summary, _) = fetchPath(host: host, path: path)
     out[key] = summary
+    if key == "player" {
+      if let token = summary.split(separator: " ").first(where: { $0.hasPrefix("state=") }) {
+        out["player.state"] = String(token.dropFirst("state=".count))
+      }
+    }
   }
   return out
 }
@@ -237,6 +242,136 @@ final class CECMonitor {
     }
   }
 
+  func logicalAddressName(_ addr: UInt8) -> String {
+    switch addr {
+    case 0: return "0(TV)"
+    case 1: return "1(Rec1)"
+    case 2: return "2(Rec2)"
+    case 3: return "3(Tuner1)"
+    case 4: return "4(Play1)"
+    case 5: return "5(Audio)"
+    case 6: return "6(Tuner2)"
+    case 7: return "7(Tuner3)"
+    case 8: return "8(Play2)"
+    case 9: return "9(Rec3)"
+    case 10: return "10(Tuner4)"
+    case 11: return "11(Play3)"
+    case 14: return "14(Free)"
+    case 15: return "15(Bcast)"
+    default: return "\(addr)"
+    }
+  }
+
+  func decodeCECOpcode(_ bytes: [UInt8]) -> String {
+    if bytes.count == 1 { return "Polling" }
+    let op = bytes[1]
+    let p = Array(bytes.dropFirst(2))
+    let pHex = p.map { String(format: "%02x", $0) }.joined(separator: " ")
+
+    func paStr(_ a: UInt8, _ b: UInt8) -> String { "\(a >> 4).\(a & 0xF).\(b >> 4).\(b & 0xF)" }
+
+    switch op {
+    case 0x00:
+      if p.count >= 2 {
+        let reasons = [
+          0: "UnrecognizedOpcode", 1: "NotInCorrectMode", 2: "CannotProvideSource",
+          3: "InvalidOperand", 4: "Refused", 5: "UnableToDetermine",
+        ]
+        return String(format: "Feature Abort(op=0x%02x, %@)", p[0], reasons[Int(p[1])] ?? "\(p[1])")
+      }
+      return "Feature Abort(\(pHex))"
+    case 0x04: return "Image View On"
+    case 0x0D: return "Text View On"
+    case 0x32:
+      if let s = String(bytes: p, encoding: .ascii) { return "Set Menu Language(\(s))" }
+      return "Set Menu Language(\(pHex))"
+    case 0x36: return "Standby"
+    case 0x44:
+      let keys: [UInt8: String] = [
+        0x40: "Power", 0x41: "Vol+", 0x42: "Vol-", 0x43: "Mute", 0x6C: "PowerOff", 0x6D: "PowerOn",
+      ]
+      let name = p.first.map { keys[$0] ?? String(format: "0x%02x", $0) } ?? "-"
+      return "User Control Pressed(\(name))"
+    case 0x45: return "User Control Released"
+    case 0x46: return "Give OSD Name"
+    case 0x47:
+      let s = String(bytes: p, encoding: .ascii) ?? pHex
+      return "Set OSD Name(\(s))"
+    case 0x70:
+      if p.count >= 2 { return "System Audio Mode Request(\(paStr(p[0], p[1])))" }
+      return "System Audio Mode Request(Off)"
+    case 0x71: return "Give Audio Status"
+    case 0x72: return "Set System Audio Mode(\(p.first == 1 ? "On" : "Off"))"
+    case 0x7A:
+      if let v = p.first {
+        let mute = (v & 0x80) != 0 ? "on" : "off"
+        let vol = v & 0x7F
+        return "Report Audio Status(vol=\(vol) mute=\(mute))"
+      }
+      return "Report Audio Status(\(pHex))"
+    case 0x7D: return "Give System Audio Mode Status"
+    case 0x7E: return "System Audio Mode Status(\(p.first == 1 ? "On" : "Off"))"
+    case 0x80:
+      if p.count >= 4 { return "Routing Change(\(paStr(p[0], p[1]))->\(paStr(p[2], p[3])))" }
+      return "Routing Change(\(pHex))"
+    case 0x81:
+      if p.count >= 2 { return "Routing Information(\(paStr(p[0], p[1])))" }
+      return "Routing Information(\(pHex))"
+    case 0x82:
+      if p.count >= 2 { return "Active Source(\(paStr(p[0], p[1])))" }
+      return "Active Source(\(pHex))"
+    case 0x83: return "Give Physical Address"
+    case 0x84:
+      if p.count >= 3 { return "Report Physical Address(\(paStr(p[0], p[1])) type=\(p[2]))" }
+      return "Report Physical Address(\(pHex))"
+    case 0x85: return "Request Active Source"
+    case 0x86:
+      if p.count >= 2 { return "Set Stream Path(\(paStr(p[0], p[1])))" }
+      return "Set Stream Path(\(pHex))"
+    case 0x87: return "Device Vendor ID(\(pHex))"
+    case 0x8C: return "Give Device Vendor ID"
+    case 0x8F: return "Give Device Power Status"
+    case 0x90:
+      let states: [UInt8: String] = [
+        0: "On", 1: "Standby", 2: "Transition(Standby->On)", 3: "Transition(On->Standby)",
+      ]
+      let st = p.first.map { states[$0] ?? String(format: "0x%02x", $0) } ?? "-"
+      return "Report Power Status(\(st))"
+    case 0x9D:
+      if p.count >= 2 { return "Inactive Source(\(paStr(p[0], p[1])))" }
+      return "Inactive Source(\(pHex))"
+    case 0x9E: return "CEC Version(\(pHex))"
+    case 0x9F: return "Get CEC Version"
+    case 0xA0: return "Vendor Command With ID(\(pHex))"
+    case 0xC0: return "Initiate ARC"
+    case 0xC1: return "Report ARC Initiated"
+    case 0xC2: return "Report ARC Terminated"
+    case 0xC3: return "Request ARC Initiation"
+    case 0xC4: return "Request ARC Termination"
+    case 0xC5: return "Terminate ARC"
+    default: return String(format: "Opcode 0x%02x(%@)", op, pHex)
+    }
+  }
+
+  func decodeRxEntry(_ raw: [UInt8]) -> String {
+    // IOAVCECService RX queue entry layout:
+    //   byte[0]      : event type (0x01 = received CEC frame)
+    //   byte[1..16]  : CEC frame payload (max 16 bytes)
+    //   byte[17]     : frame length - 1 (low 4 bits)
+    if raw.count >= 18, raw[0] == 0x01 {
+      let frameLen = Int(raw[17] & 0x0F) + 1
+      let frame = Array(raw[1..<min(1 + frameLen, 17)])
+      if let hdr = frame.first {
+        let src = (hdr >> 4) & 0x0F
+        let dst = hdr & 0x0F
+        let hex = frame.map { String(format: "%02x", $0) }.joined(separator: " ")
+        let desc = decodeCECOpcode(frame)
+        return "\(logicalAddressName(src))->\(logicalAddressName(dst)) [\(hex)] \(desc)"
+      }
+    }
+    return "raw(" + raw.prefix(20).map { String(format: "%02x", $0) }.joined(separator: " ") + ")"
+  }
+
   func drainRxFrames() -> [String] {
     guard let q = rxQueuePtr else { return [] }
     var frames: [String] = []
@@ -245,8 +380,8 @@ final class CECMonitor {
       let ptr = withUnsafePointer(to: &entry.pointee.data) {
         UnsafeRawPointer($0).assumingMemoryBound(to: UInt8.self)
       }
-      let hex = (0..<sz).map { String(format: "%02x", ptr[$0]) }.joined(separator: " ")
-      frames.append(hex)
+      let raw = Array(UnsafeBufferPointer(start: ptr, count: sz))
+      frames.append(decodeRxEntry(raw))
       var dummySize = UInt32(sz)
       var tmp = [UInt8](repeating: 0, count: max(sz, 1))
       IODataQueueDequeue(q, &tmp, &dummySize)
@@ -259,14 +394,16 @@ final class CECMonitor {
     guard isConnected else { return ["cec": "no-IOAVCECService"] }
 
     var out: [String: String] = [:]
-    out["poll_tv(0)"] = formatKR(sendFrame([0x40]))
-    out["poll_audio(5)"] = formatKR(sendFrame([0x45]))
-    if mode == "full" {
-      out["req_pwr(5)"] = formatKR(sendFrame([0x45, 0x8F]))
-      out["req_sam(5)"] = formatKR(sendFrame([0x45, 0x7D]))
-      out["req_aud(5)"] = formatKR(sendFrame([0x45, 0x71]))
+    if mode != "listen" {
+      out["poll_tv(0)"] = formatKR(sendFrame([0x40]))
+      out["poll_audio(5)"] = formatKR(sendFrame([0x45]))
+      if mode == "full" {
+        out["req_pwr(5)"] = formatKR(sendFrame([0x45, 0x8F]))
+        out["req_sam(5)"] = formatKR(sendFrame([0x45, 0x7D]))
+        out["req_aud(5)"] = formatKR(sendFrame([0x45, 0x71]))
+      }
+      usleep(150_000)
     }
-    usleep(150_000)
     let rx = drainRxFrames()
     if !rx.isEmpty { out["rx"] = rx.joined(separator: " | ") }
     return out
@@ -434,7 +571,7 @@ while true {
       for d in diffs { print(d) }
     } else if tick % 6 == 0 {
       print(
-        "[\(ts)] heartbeat (tick \(tick)) | net.power=\(cur["net.power"] ?? "-") | cec.poll_audio=\(cur["cec.poll_audio(5)"] ?? "-") | \(cur["audio"] ?? "-")"
+        "[\(ts)] heartbeat (tick \(tick)) | power=\(cur["net.power"] ?? "-") | player.state=\(cur["net.player.state"] ?? "-") | eco=\(cur["net.eco"] ?? "-") | cec.poll_audio=\(cur["cec.poll_audio(5)"] ?? "-") | \(cur["audio"] ?? "-")"
       )
     }
   }
