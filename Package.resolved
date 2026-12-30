@@ -1,5 +1,5 @@
 {
-  "originHash" : "01150dd7f65a9e4ac27533285b0f434b604cbf1865e4e2f94a5fcc0a5e495ae3",
+  "originHash" : "d788ca453dff1885bb1088e1f249ba3fc57e975245f32f774cdbf66198a3a8f1",
   "pins" : [
     {
       "identity" : "keyboardshortcuts",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-log.git",
       "state" : {
-        "revision" : "9c6fb14227f55d8f711ce3847dc2f419fb0ecacb",
-        "version" : "1.15.1"
+        "revision" : "a8e21d20ba39cdcbd148faf0ea78c7c28206449c",
+        "version" : "1.18.0"
       }
     }
   ],
